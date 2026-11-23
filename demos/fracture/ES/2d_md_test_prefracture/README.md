@@ -7,21 +7,23 @@ one case directly, pass its case name to the launcher:
 ./run_fracture_predefined_local.sh case3
 ```
 
-To start one detached tmux session for every `config_case*.json` file, run:
+To start one detached tmux session for cases 1 through 10, run:
 
 ```bash
 ./run_fracture_tmux.sh
 ```
 
-The sessions are named `fracture-case0` through `fracture-case10`. Monitor one
+The sessions are named `fracture-case1` through `fracture-case10`. Monitor one
 with `tmux attach -t fracture-case3`, list them with `tmux ls`, and cancel one
 with `tmux kill-session -t fracture-case3`. Each session ends when its launcher
 finishes.
 
-The selected values are read from `config_case0.json` through
-`config_case10.json`; the shared physics template is unchanged. Each case keeps
-its generated output, logs, and temporary files separate under the matching
-`simulations/caseN/` directory. These generated files are ignored by Git.
+The selected values are read from `config_case1.json` through
+`config_case10.json`; case 0 remains a separate baseline and is not started by
+the background launcher. The shared physics template is unchanged. Each case
+keeps its generated output, logs, and temporary files separate under the
+matching `simulations/caseN/` directory. These generated files are ignored by
+Git.
 
 ## Material assignment
 

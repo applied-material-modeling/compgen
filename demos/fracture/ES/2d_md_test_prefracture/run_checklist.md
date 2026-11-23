@@ -22,7 +22,7 @@ Information provided like this:
     - `RACCOON_DIR`: defaults to `/project/ai4ns_composites/fracture_code/raccoon`; override it for another checkout.
     - Pass any available numeric case name, such as `case0` or `case10`, as the first argument when running one case directly.
 - `run_fracture_tmux.sh`:
-    - Starts one detached tmux session for every `config_case*.json` file.
+    - Starts one detached tmux session for cases 1 through 10. Case 0 is not included.
     - Use `tmux ls` to list sessions and `tmux kill-session -t fracture-caseN` to cancel a case.
 - `plotting/plot.py`:
     - Set `CASES_TO_PLOT` to the cases whose results should be plotted.
@@ -38,7 +38,7 @@ From this directory, run one case directly with:
 ./run_fracture_predefined_local.sh case3
 ```
 
-To start all cases in separate background tmux sessions, run:
+To start cases 1 through 10 in separate background tmux sessions, run:
 
 ```bash
 ./run_fracture_tmux.sh
