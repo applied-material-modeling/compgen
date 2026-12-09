@@ -3,7 +3,7 @@
 Run from this directory:
 
 ```bash
-cd /home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test/plotting
+cd /home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/archive/2d_md_test/plotting
 ./plot_cases_parallel.sh
 ```
 

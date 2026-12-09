@@ -47,7 +47,7 @@ fi
 
 # The launcher is stored four levels below the repository root.  Make the
 # repository package importable even when this script is started elsewhere.
-export PYTHONPATH="$(cd "$SCRIPT_DIR/../../../.." && pwd)${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$(cd "$SCRIPT_DIR/../../../../.." && pwd)${PYTHONPATH:+:$PYTHONPATH}"
 
 if ! python -c 'import exodusii' >/dev/null 2>&1; then
     echo "Missing Python dependency: exodusii" >&2

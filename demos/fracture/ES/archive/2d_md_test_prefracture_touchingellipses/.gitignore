@@ -1,0 +1,16 @@
+# Results and generated artifacts (not tracked). Code, configs and docs are tracked.
+simulations/*
+visualizations/
+plotting/logs/
+*.h5
+*.exo
+*.vtu
+*.pvtu
+*.png
+*.pdf
+*.svg
+*.gif
+*.pid
+*.exitcode
+__pycache__/
+*.pyc
