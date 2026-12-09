@@ -18,8 +18,8 @@ with `tmux attach -t fracture-case3`, list them with `tmux ls`, and cancel one
 with `tmux kill-session -t fracture-case3`. Each session ends when its launcher
 finishes.
 
-The selected values are read from `config_case1.json` through
-`config_case10.json`; case 0 remains a separate baseline and is not started by
+The selected values are read from `configs/config_case1.json` through
+`configs/config_case10.json`; case 0 remains a separate baseline and is not started by
 the background launcher. The shared physics template is unchanged. Each case
 keeps its generated output, logs, and temporary files separate under the
 matching `simulations/caseN/` directory. These generated files are ignored by

@@ -14,8 +14,8 @@ Information provided like this:
 
 - `config_machine.json`:
     - `racoon/executable`: `/project/ai4ns_composites/fracture_code/raccoon/raccoon-opt`.
-    - `storage` and `log_file` are selected per case in `config_case0.json` through `config_case10.json`.
-- `config_case0.json` through `config_case10.json`:
+    - `storage` and `log_file` are selected per case in `configs/config_case0.json` through `configs/config_case10.json`.
+- `configs/config_case0.json` through `configs/config_case10.json`:
     - Store the independent material/interface parameter sets.
     - Store separate output, log, and temporary paths under the matching `simulations/caseN` directory.
 - `run_fracture_predefined_local.sh`:

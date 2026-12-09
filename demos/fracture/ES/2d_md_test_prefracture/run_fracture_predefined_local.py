@@ -20,7 +20,7 @@ if __name__ == "__main__":
             f"Invalid COMPGEN_FRACTURE_CASE={which_case!r}; expected a case name such as case0 or case10."
         )
 
-    fracture_config = DEMO_DIR / f"config_{which_case}.json"
+    fracture_config = DEMO_DIR / "configs" / f"config_{which_case}.json"
     if not fracture_config.is_file():
         raise FileNotFoundError(f"Fracture configuration not found: {fracture_config}")
 

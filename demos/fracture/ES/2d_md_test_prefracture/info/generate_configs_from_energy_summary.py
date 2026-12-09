@@ -27,6 +27,7 @@ INFO_DIR = Path(__file__).resolve().parent
 DEMO_DIR = INFO_DIR.parent
 CSV_PATH = INFO_DIR / "energy_summary.csv"
 BASELINE_PATH = INFO_DIR / "config_template.json"
+CONFIG_DIR = DEMO_DIR / "configs"
 
 EXPECTED_CASES = set(range(1, 11))
 MODE_I = "I"
@@ -120,12 +121,13 @@ def make_config(template: dict, case: int, modes: dict[str, dict[str, str]]) -> 
 
 
 def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_PATH) -> None:
-    """Generate config_case1.json through config_case10.json."""
+    """Generate configs/config_case1.json through configs/config_case10.json."""
     with baseline_path.open() as baseline_file:
         template = json.load(baseline_file)
+    CONFIG_DIR.mkdir(exist_ok=True)
 
     for case, modes in sorted(read_energy_summary(csv_path).items()):
-        output_path = DEMO_DIR / f"config_case{case}.json"
+        output_path = CONFIG_DIR / f"config_case{case}.json"
         config = make_config(template, case, modes)
         with output_path.open("w") as output_file:
             json.dump(config, output_file, indent=4)

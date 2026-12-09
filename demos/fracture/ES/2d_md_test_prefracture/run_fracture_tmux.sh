@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # be included when starting cases 1 through 10.
 config_files=()
 for case_number in {1..10}; do
-    config_file="$SCRIPT_DIR/config_case${case_number}.json"
+    config_file="$SCRIPT_DIR/configs/config_case${case_number}.json"
     if [[ ! -f "$config_file" ]]; then
         echo "Configuration file not found: $config_file" >&2
         exit 1
