@@ -22,12 +22,21 @@ from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
+
 
 INFO_DIR = Path(__file__).resolve().parent
 DEMO_DIR = INFO_DIR.parent
 CSV_PATH = INFO_DIR / "energy_summary.csv"
 BASELINE_PATH = INFO_DIR / "config_template.json"
 CONFIG_DIR = DEMO_DIR / "configs"
+# Single circle of material B used by the no-inclusion variants.  Pixel centre
+# and radius are in the 256 x 256 grid, so the circle is 40 px from the top
+# and right edges.
+CIRCLE_PATH = INFO_DIR / "top_right_circle_B.npy"
+CIRCLE_GRID_SIZE = 256
+CIRCLE_CENTER = (192, 192)
+CIRCLE_RADIUS = 24
 
 EXPECTED_CASES = set(range(1, 11))
 # Case 1 with SiC (material_B) artificially given Al's (material_A) properties.
@@ -143,7 +152,7 @@ def make_sic_as_al_config(template: dict, modes: dict[str, dict[str, str]]) -> d
     """
     config = make_config(template, 1, modes, name=SIC_AS_AL_NAME)
     config["material_B"]["params"] = deepcopy(config["material_A"]["params"])
-    return config
+    return single_circle_generator(config)
 
 
 def make_all_sic_config(template: dict, modes: dict[str, dict[str, str]]) -> dict:
@@ -155,6 +164,27 @@ def make_all_sic_config(template: dict, modes: dict[str, dict[str, str]]) -> dic
     """
     config = make_config(template, 1, modes, name=ALL_SIC_NAME)
     config["material_A"]["params"] = deepcopy(config["material_B"]["params"])
+    return single_circle_generator(config)
+
+
+def single_circle_generator(config: dict) -> dict:
+    """Replace the ellipse generator with one fixed circle of material B.
+
+    The domain is material A (matrix) with a single circle of material B near
+    the top-right corner.  The circle is saved to ``CIRCLE_PATH`` and loaded
+    with ``gen.FromNumpyGenerator``, so the mesh and physics see the same
+    two-material structure as the other cases.
+    """
+    n = CIRCLE_GRID_SIZE
+    x, y = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
+    cx, cy = CIRCLE_CENTER
+    inside_circle = (x - cx) ** 2 + (y - cy) ** 2 <= CIRCLE_RADIUS**2
+    structure = ~inside_circle  # True = material A, False = material B
+    np.save(CIRCLE_PATH, structure[np.newaxis, :, :])
+    config["generator"] = {
+        "type": "gen.FromNumpyGenerator",
+        "params": {"filename": str(CIRCLE_PATH)},
+    }
     return config
 
 
