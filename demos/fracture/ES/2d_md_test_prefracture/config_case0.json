@@ -23,7 +23,11 @@
             "inclusion_material": "B",
             "remove_edge_ellipses": true,
             "remove_overlapping_ellipses": true,
-            "random_seed": 0
+            "ellipse_buffer": 4.0,
+            "random_seed": 0,
+            "prefracture_length_fraction": 0.4,
+            "prefracture_y_fraction": 0.5,
+            "prefracture_width": 10.0
         }
     },
     "filtering": [
@@ -42,7 +46,10 @@
     },
     "executor": {
         "type": "racoon.execute_racoon_simulations",
-        "physics": "2d/fracture"
+        "physics": "2d/fracture_prefracture",
+        "params": {
+            "stop_fraction": 0.8
+        }
     },
     "material_A": {
         "type": "materials.FixedMaterialGenerator",
@@ -91,5 +98,9 @@
         "temp_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case0/tmp",
         "delete_temp_dir": false
     },
-    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case0/logs/compgen.log"
+    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case0/logs/compgen.log",
+    "prefracture": {
+        "length_fraction": 0.4,
+        "y_fraction": 0.5
+    }
 }

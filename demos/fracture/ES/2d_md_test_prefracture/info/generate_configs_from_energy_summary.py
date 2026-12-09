@@ -26,7 +26,7 @@ from pathlib import Path
 INFO_DIR = Path(__file__).resolve().parent
 DEMO_DIR = INFO_DIR.parent
 CSV_PATH = INFO_DIR / "energy_summary.csv"
-BASELINE_PATH = DEMO_DIR / "config_case0.json"
+BASELINE_PATH = INFO_DIR / "config_template.json"
 
 EXPECTED_CASES = set(range(1, 11))
 MODE_I = "I"

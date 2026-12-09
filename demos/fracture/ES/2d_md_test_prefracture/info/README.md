@@ -7,7 +7,13 @@ for each case 1–10. Generate the corresponding configurations with:
 python info/generate_configs_from_energy_summary.py
 ```
 
-The script uses `config_case0.json` as the baseline and writes
+The script copies `info/config_template.json` and writes
 `config_case1.json` through `config_case10.json` in the demo directory. It
-converts GPa to MPa for interface strengths and J/m² to N/mm for interface
-fracture energies. `config_case0.json` is not modified.
+embeds the interface fracture energies and strengths for each case, converting
+J/m² to N/mm and GPa to MPa, and sets the per-case output, temp, and log paths.
+All other settings, including the prefracture and ellipse-buffer settings, come
+from the template. `config_case0.json` is not modified.
+
+Edit `info/config_template.json` to change settings for all cases. The template
+has `null` for the fields the script fills in, so do not run the template
+directly.
