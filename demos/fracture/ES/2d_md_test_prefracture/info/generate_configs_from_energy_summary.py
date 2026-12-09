@@ -32,6 +32,8 @@ CONFIG_DIR = DEMO_DIR / "configs"
 EXPECTED_CASES = set(range(1, 11))
 # Case 1 with SiC (material_B) artificially given Al's (material_A) properties.
 SIC_AS_AL_NAME = "case1_sic_as_al"
+# Case 1 with the whole domain given SiC's (original material_B) properties.
+ALL_SIC_NAME = "case1_all_sic"
 MODE_I = "I"
 MODE_II = "II"
 
@@ -144,6 +146,18 @@ def make_sic_as_al_config(template: dict, modes: dict[str, dict[str, str]]) -> d
     return config
 
 
+def make_all_sic_config(template: dict, modes: dict[str, dict[str, str]]) -> dict:
+    """Case 1 with the whole domain given material B's (SiC's) bulk properties.
+
+    The original material_B params are copied to material_A, so both materials
+    have SiC's stiffness, Poisson's ratio, density, length scale, ``Gc`` and
+    ``psic``.  The interface values are left as in case 1.
+    """
+    config = make_config(template, 1, modes, name=ALL_SIC_NAME)
+    config["material_A"]["params"] = deepcopy(config["material_B"]["params"])
+    return config
+
+
 def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_PATH) -> None:
     """Generate configs/config_case1.json through configs/config_case10.json,
     plus configs/config_{SIC_AS_AL_NAME}.json."""
@@ -160,12 +174,16 @@ def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_P
             output_file.write("\n")
         print(output_path)
 
-    output_path = CONFIG_DIR / f"config_{SIC_AS_AL_NAME}.json"
-    config = make_sic_as_al_config(template, cases[1])
-    with output_path.open("w") as output_file:
-        json.dump(config, output_file, indent=4)
-        output_file.write("\n")
-    print(output_path)
+    for name, make in (
+        (SIC_AS_AL_NAME, make_sic_as_al_config),
+        (ALL_SIC_NAME, make_all_sic_config),
+    ):
+        output_path = CONFIG_DIR / f"config_{name}.json"
+        config = make(template, cases[1])
+        with output_path.open("w") as output_file:
+            json.dump(config, output_file, indent=4)
+            output_file.write("\n")
+        print(output_path)
 
 
 def main() -> None:

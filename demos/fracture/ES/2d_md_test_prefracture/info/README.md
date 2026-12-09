@@ -19,6 +19,12 @@ material B (SiC) given all of material A's (Al's) bulk properties (stiffness,
 Poisson's ratio, density, `l`, `Gc`, `psic`). The interface values are the same
 as case 1. Its results go to `simulations/case1_sic_as_al/`.
 
+The script also writes `configs/config_case1_all_sic.json`: case 1 with both
+material A and material B set to the original material B (SiC) bulk properties
+(E = 401000, ν = 0.19, density 5.0, `l` = 0.015, `Gc` = 0.036, `psic` = 0.3).
+The interface values are the same as case 1. Its results go to
+`simulations/case1_all_sic/`.
+
 Edit `info/config_template.json` to change settings for all cases. The template
 has `null` for the fields the script fills in, so do not run the template
 directly.
