@@ -2,6 +2,7 @@ import numpy as np
 from skimage.transform import resize
 import gstools as gs
 from scipy.optimize import curve_fit
+from scipy.ndimage import binary_dilation
 
 
 def make_orthogonal(img):
@@ -380,6 +381,8 @@ class EllipseGenerator(GenerativeStructureGenerator):
         remove_edge_ellipses (bool): Do not add ellipses touching the edge.
         remove_overlapping_ellipses (bool): Do not add ellipses overlapping an
             already added ellipse.
+        ellipse_buffer (float): Minimum pixel-space clearance around each
+            accepted ellipse and the protected pre-fracture corridor.
         prefracture_length_fraction (float): Fraction of the width occupied by
             a protected, left-entering pre-fracture corridor. Set to zero to
             disable it.
@@ -401,6 +404,7 @@ class EllipseGenerator(GenerativeStructureGenerator):
         aspect_ratio=1.0,
         remove_edge_ellipses=True,
         remove_overlapping_ellipses=False,
+        ellipse_buffer=0.0,
         prefracture_length_fraction=0.0,
         prefracture_y_fraction=0.5,
         prefracture_width=0.0,
@@ -424,6 +428,9 @@ class EllipseGenerator(GenerativeStructureGenerator):
         self.aspect_ratio = aspect_ratio
         self.remove_edge_ellipses = remove_edge_ellipses
         self.remove_overlapping_ellipses = remove_overlapping_ellipses
+        if ellipse_buffer < 0:
+            raise ValueError("ellipse_buffer must be non-negative.")
+        self.ellipse_buffer = ellipse_buffer
         if not 0 <= prefracture_length_fraction <= 1:
             raise ValueError("prefracture_length_fraction must be between 0 and 1.")
         if not 0 <= prefracture_y_fraction <= 1:
@@ -440,6 +447,13 @@ class EllipseGenerator(GenerativeStructureGenerator):
         if inclusion_material not in {"A", "B"}:
             raise ValueError("inclusion_material must be either 'A' or 'B'.")
         self.inclusion_material = inclusion_material
+
+    def _clearance_footprint(self):
+        """Return a circular footprint for the configured pixel clearance."""
+        radius = int(np.ceil(self.ellipse_buffer))
+        coordinates = np.arange(-radius, radius + 1)
+        x, y = np.meshgrid(coordinates, coordinates, indexing="ij")
+        return x**2 + y**2 <= self.ellipse_buffer**2
 
     def prefracture_mask(self):
         """Return the protected left-entering pre-fracture corridor.
@@ -468,6 +482,9 @@ class EllipseGenerator(GenerativeStructureGenerator):
 
         img = np.zeros(tuple(self.N), dtype=bool)
         protected = self.prefracture_mask()
+        if self.ellipse_buffer:
+            footprint = self._clearance_footprint()
+            protected = binary_dilation(protected, structure=footprint)
         # ``vf`` retains its original meaning: the volume fraction of material
         # A. When material B is selected as the inclusion phase, the ellipses
         # therefore occupy the complementary fraction.
@@ -516,9 +533,11 @@ class EllipseGenerator(GenerativeStructureGenerator):
             candidate = np.zeros_like(img)
             candidate[x0:x1, y0:y1] = ellipse
 
-            if (self.remove_overlapping_ellipses and np.any(img & candidate)) or np.any(
-                protected & candidate
-            ):
+            if self.remove_overlapping_ellipses:
+                occupied = binary_dilation(img, structure=footprint) if self.ellipse_buffer else img
+                if np.any(occupied & candidate):
+                    continue
+            if np.any(protected & candidate):
                 continue
             img |= candidate
             if np.count_nonzero(img) >= target_pixels:
