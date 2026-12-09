@@ -17,7 +17,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DEMO_DIR = SCRIPT_DIR.parent
 REPO_DIR = DEMO_DIR.parents[3]
 CONFIG_FILE = DEMO_DIR / "configs" / "config_case1.json"
-OUTPUT_DIR = DEMO_DIR / "visualizations"
+OUTPUT_DIR = SCRIPT_DIR / "visualizations"
 OUTPUT_FILE = OUTPUT_DIR / "ellipse_preview.png"
 NUMBER_OF_STRUCTURES = 10
 

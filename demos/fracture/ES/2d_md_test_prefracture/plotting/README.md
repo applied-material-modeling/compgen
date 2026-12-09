@@ -49,7 +49,7 @@ cd /home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefractu
     plotting/plot_mesh_preview.py
 ```
 
-This writes `visualizations/mesh_preview.png` and keeps the generated Exodus
-mesh at `visualizations/mesh_case1.exo` locally for inspection. The figure
+This writes `plotting/visualizations/mesh_preview.png` and keeps the generated Exodus
+mesh at `plotting/visualizations/mesh_case1.exo` locally for inspection. The figure
 compares the filtered bitmap with the actual finite-element material blocks
 read back from Exodus and overlays the configured initial fracture.
