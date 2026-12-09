@@ -30,6 +30,8 @@ BASELINE_PATH = INFO_DIR / "config_template.json"
 CONFIG_DIR = DEMO_DIR / "configs"
 
 EXPECTED_CASES = set(range(1, 11))
+# Case 1 with SiC (material_B) artificially given Al's (material_A) properties.
+SIC_AS_AL_NAME = "case1_sic_as_al"
 MODE_I = "I"
 MODE_II = "II"
 
@@ -88,8 +90,18 @@ def energy_to_config_value(row: dict[str, str], column: str, scale: float) -> fl
         raise ValueError(f"Invalid {column!r} value in CSV row: {row}") from error
 
 
-def make_config(template: dict, case: int, modes: dict[str, dict[str, str]]) -> dict:
-    """Create one case configuration from the case 0 baseline."""
+def make_config(
+    template: dict,
+    case: int,
+    modes: dict[str, dict[str, str]],
+    name: str | None = None,
+) -> dict:
+    """Create one case configuration from the case 0 baseline.
+
+    ``name`` sets the output/simulation folder and file prefix; it defaults to
+    ``case{case}``.
+    """
+    name = name or f"case{case}"
     config = deepcopy(template)
     interface = config["material_AB"]["params"]
 
@@ -108,10 +120,10 @@ def make_config(template: dict, case: int, modes: dict[str, dict[str, str]]) -> 
         }
     )
 
-    simulation_dir = DEMO_DIR / "simulations" / f"case{case}"
+    simulation_dir = DEMO_DIR / "simulations" / name
     config["output"].update(
         {
-            "output_prefix": f"alan_case{case}",
+            "output_prefix": f"alan_{name}",
             "output_dir": str(simulation_dir / "output"),
         }
     )
@@ -120,19 +132,40 @@ def make_config(template: dict, case: int, modes: dict[str, dict[str, str]]) -> 
     return config
 
 
+def make_sic_as_al_config(template: dict, modes: dict[str, dict[str, str]]) -> dict:
+    """Case 1 with material B (SiC) given all of material A's (Al's) bulk properties.
+
+    All ``material_A`` params (stiffness, Poisson's ratio, density, length
+    scale, ``Gc``, ``psic``) are copied to ``material_B``.  The interface values
+    are left as in case 1.
+    """
+    config = make_config(template, 1, modes, name=SIC_AS_AL_NAME)
+    config["material_B"]["params"] = deepcopy(config["material_A"]["params"])
+    return config
+
+
 def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_PATH) -> None:
-    """Generate configs/config_case1.json through configs/config_case10.json."""
+    """Generate configs/config_case1.json through configs/config_case10.json,
+    plus configs/config_{SIC_AS_AL_NAME}.json."""
     with baseline_path.open() as baseline_file:
         template = json.load(baseline_file)
     CONFIG_DIR.mkdir(exist_ok=True)
 
-    for case, modes in sorted(read_energy_summary(csv_path).items()):
+    cases = read_energy_summary(csv_path)
+    for case, modes in sorted(cases.items()):
         output_path = CONFIG_DIR / f"config_case{case}.json"
         config = make_config(template, case, modes)
         with output_path.open("w") as output_file:
             json.dump(config, output_file, indent=4)
             output_file.write("\n")
         print(output_path)
+
+    output_path = CONFIG_DIR / f"config_{SIC_AS_AL_NAME}.json"
+    config = make_sic_as_al_config(template, cases[1])
+    with output_path.open("w") as output_file:
+        json.dump(config, output_file, indent=4)
+        output_file.write("\n")
+    print(output_path)
 
 
 def main() -> None:

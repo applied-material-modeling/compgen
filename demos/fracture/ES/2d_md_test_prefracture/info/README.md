@@ -14,6 +14,11 @@ J/m² to N/mm and GPa to MPa, and sets the per-case output, temp, and log paths.
 All other settings, including the prefracture and ellipse-buffer settings, come
 from the template. `configs/config_case0.json` is not modified.
 
+The script also writes `configs/config_case1_sic_as_al.json`: case 1 with
+material B (SiC) given all of material A's (Al's) bulk properties (stiffness,
+Poisson's ratio, density, `l`, `Gc`, `psic`). The interface values are the same
+as case 1. Its results go to `simulations/case1_sic_as_al/`.
+
 Edit `info/config_template.json` to change settings for all cases. The template
 has `null` for the fields the script fills in, so do not run the template
 directly.
