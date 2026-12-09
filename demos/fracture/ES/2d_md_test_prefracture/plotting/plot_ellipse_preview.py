@@ -10,6 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from scipy.ndimage import binary_dilation
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -44,6 +45,10 @@ def main():
         structure = generator.sample()
         axis.imshow(structure.T, cmap="gray", origin="lower", interpolation="nearest")
         protected = generator.prefracture_mask()
+        if generator.ellipse_buffer:
+            protected = binary_dilation(
+                protected, structure=generator._clearance_footprint()
+            )
         axis.contour(
             protected.T,
             levels=[0.5],

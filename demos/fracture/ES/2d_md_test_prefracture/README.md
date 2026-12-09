@@ -43,6 +43,9 @@ from the left edge and extends 40% of the model width. The fracture is centered 
 any candidate ellipse that touches this corridor is discarded and another
 candidate is sampled, so the requested ellipse volume fraction remains the
 target rather than being filled by inclusions near the fracture.
+The `ellipse_buffer` generator parameter adds an isotropic pixel-space buffer
+around both accepted ellipses and the protected corridor. Case 1 uses a
+4-pixel buffer.
 
 The corridor parameters are generator parameters:
 

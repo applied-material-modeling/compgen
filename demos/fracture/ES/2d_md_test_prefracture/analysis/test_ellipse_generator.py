@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.ndimage import binary_dilation
 
 REPO_DIR = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(REPO_DIR))
@@ -82,6 +83,33 @@ def test_ellipses_do_not_touch_prefracture_corridor():
     # With B as the inclusion phase, True is the matrix phase reserved by the
     # corridor; no B ellipse may occupy any protected pixel.
     assert np.all(structure[corridor])
+
+
+def test_ellipse_buffer_keeps_inclusions_away_from_prefracture():
+    generator = EllipseGenerator(
+        N=[96, 96],
+        vf=0.2,
+        min_size=5,
+        max_size=10,
+        remove_edge_ellipses=False,
+        remove_overlapping_ellipses=True,
+        prefracture_length_fraction=0.4,
+        prefracture_y_fraction=0.5,
+        prefracture_width=10,
+        ellipse_buffer=4,
+        random_seed=7,
+    )
+
+    structure = generator.sample()
+    protected = binary_dilation(
+        generator.prefracture_mask(), structure=generator._clearance_footprint()
+    )
+    assert not np.any(structure & protected)
+
+
+def test_ellipse_buffer_rejects_negative_values():
+    with pytest.raises(ValueError, match="ellipse_buffer"):
+        EllipseGenerator(N=[16, 16], vf=0.2, min_size=2, max_size=4, ellipse_buffer=-1)
 
 
 def test_prefracture_injector_writes_configured_segment(tmp_path):
