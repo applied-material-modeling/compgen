@@ -67,3 +67,6 @@ it does not convert them to element values or interpolate them to a regular
 grid. The same command also writes the starting state at time index 0 next to
 the requested output, using the corresponding `initial_t0_...` filename. Use
 `--initial-output` to choose a different path.
+
+For circular dots instead of square node markers, use
+`plotting/plot_raw_nodal_damage_dots.py` with the same arguments.
