@@ -25,10 +25,10 @@ from pathlib import Path
 import numpy as np
 
 
-INFO_DIR = Path(__file__).resolve().parent
-DEMO_DIR = INFO_DIR.parent
+DEMO_DIR = Path(__file__).resolve().parent
+INFO_DIR = DEMO_DIR / "info"
 CSV_PATH = INFO_DIR / "energy_summary.csv"
-BASELINE_PATH = INFO_DIR / "config_template.json"
+BASELINE_PATH = DEMO_DIR / "config_template.json"
 CONFIG_DIR = DEMO_DIR / "configs"
 # Single circle of material B used by the no-inclusion variants.  Pixel centre
 # and radius are in the 256 x 256 grid, so the circle is 40 px from the top
