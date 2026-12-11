@@ -189,8 +189,14 @@ def single_circle_generator(config: dict) -> dict:
 
 
 def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_PATH) -> None:
-    """Generate configs/config_case1.json through configs/config_case10.json,
-    plus configs/config_{SIC_AS_AL_NAME}.json."""
+    """Generate all active configs from the shared template and energy data.
+
+    Cases 1 through 10 and the two single-material variants are regenerated
+    from ``config_template.json``.  The legacy case 0 configuration does not
+    have an energy-summary row, so its shared stopping criterion and phase-field
+    length are synchronized from the template while its existing interface and
+    material values are preserved.
+    """
     with baseline_path.open() as baseline_file:
         template = json.load(baseline_file)
     CONFIG_DIR.mkdir(exist_ok=True)
@@ -214,6 +220,19 @@ def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_P
             json.dump(config, output_file, indent=4)
             output_file.write("\n")
         print(output_path)
+
+    case0_path = CONFIG_DIR / "config_case0.json"
+    with case0_path.open() as case0_file:
+        case0 = json.load(case0_file)
+    case0["executor"]["params"]["stop_fraction"] = template["executor"]["params"][
+        "stop_fraction"
+    ]
+    for material_name in ("material_A", "material_B"):
+        case0[material_name]["params"]["l"] = template[material_name]["params"]["l"]
+    with case0_path.open("w") as output_file:
+        json.dump(case0, output_file, indent=4)
+        output_file.write("\n")
+    print(case0_path)
 
 
 def main() -> None:

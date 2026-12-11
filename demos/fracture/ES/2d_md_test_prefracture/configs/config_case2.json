@@ -48,7 +48,7 @@
         "type": "racoon.execute_racoon_simulations",
         "physics": "2d/fracture_prefracture",
         "params": {
-            "stop_fraction": 0.8
+            "stop_fraction": 0.6
         }
     },
     "material_A": {
@@ -57,7 +57,7 @@
             "youngs_modulus": 68000.0,
             "poissons_ratio": 0.35,
             "density": 5.0,
-            "l": 0.015,
+            "l": 0.00390625,
             "Gc": 20.0,
             "psic": 90.0
         }
@@ -68,7 +68,7 @@
             "youngs_modulus": 401000.0,
             "poissons_ratio": 0.19,
             "density": 5.0,
-            "l": 0.015,
+            "l": 0.00390625,
             "Gc": 0.036,
             "psic": 0.3
         }
