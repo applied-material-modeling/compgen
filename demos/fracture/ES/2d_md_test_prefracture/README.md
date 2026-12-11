@@ -53,3 +53,17 @@ python plotting/plot.py
 This generates the damage, interface-damage, stress, material, and interpolated
 HDF5 outputs for the configured cases. Use
 `plotting/plot_raw_element_damage.py` separately for raw Exodus element plots.
+For the unaggregated nodal field, use:
+
+```bash
+python plotting/plot_raw_nodal_damage.py \
+    --exodus simulations/case1_sic_only/tmp/<run>/output_0_fracture0.e \
+    --time-index 9 \
+    --output simulations/case1_sic_only/output/raw_nodal_damage/final_t9.png
+```
+
+This plots the Exodus nodal `d` values directly at their original coordinates;
+it does not convert them to element values or interpolate them to a regular
+grid. The same command also writes the starting state at time index 0 next to
+the requested output, using the corresponding `initial_t0_...` filename. Use
+`--initial-output` to choose a different path.
