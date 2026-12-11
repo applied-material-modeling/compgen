@@ -388,7 +388,9 @@ class EllipseGenerator(GenerativeStructureGenerator):
             disable it.
         prefracture_y_fraction (float): Vertical position of the corridor
             center, measured as a fraction of the image height.
-        prefracture_width (float): Width of the protected corridor in pixels.
+        material_exclusion_width (float): Width of the protected material
+            exclusion corridor in pixels. This does not set the Raccoon
+            phase-field crack width.
         inclusion_material (str): Material represented by the ellipses, either
             ``"A"`` or ``"B"``. The other material is the matrix. Defaults to
             ``"A"`` for backward compatibility.
@@ -407,7 +409,7 @@ class EllipseGenerator(GenerativeStructureGenerator):
         ellipse_buffer=0.0,
         prefracture_length_fraction=0.0,
         prefracture_y_fraction=0.5,
-        prefracture_width=0.0,
+        material_exclusion_width=0.0,
         inclusion_material="A",
         random_seed=None,
     ):
@@ -435,15 +437,15 @@ class EllipseGenerator(GenerativeStructureGenerator):
             raise ValueError("prefracture_length_fraction must be between 0 and 1.")
         if not 0 <= prefracture_y_fraction <= 1:
             raise ValueError("prefracture_y_fraction must be between 0 and 1.")
-        if prefracture_width < 0:
-            raise ValueError("prefracture_width must be non-negative.")
-        if prefracture_length_fraction > 0 and prefracture_width == 0:
+        if material_exclusion_width < 0:
+            raise ValueError("material_exclusion_width must be non-negative.")
+        if prefracture_length_fraction > 0 and material_exclusion_width == 0:
             raise ValueError(
-                "prefracture_width must be positive when the pre-fracture is enabled."
+                "material_exclusion_width must be positive when the pre-fracture is enabled."
             )
         self.prefracture_length_fraction = prefracture_length_fraction
         self.prefracture_y_fraction = prefracture_y_fraction
-        self.prefracture_width = prefracture_width
+        self.material_exclusion_width = material_exclusion_width
         if inclusion_material not in {"A", "B"}:
             raise ValueError("inclusion_material must be either 'A' or 'B'.")
         self.inclusion_material = inclusion_material
@@ -468,7 +470,7 @@ class EllipseGenerator(GenerativeStructureGenerator):
             return mask
         x_end = max(1, int(np.ceil(self.nx * self.prefracture_length_fraction)))
         center_y = self.ny * self.prefracture_y_fraction
-        half_width = self.prefracture_width / 2
+        half_width = self.material_exclusion_width / 2
         y0 = max(0, int(np.floor(center_y - half_width)))
         y1 = min(self.ny, int(np.ceil(center_y + half_width)))
         mask[:x_end, y0:y1] = True

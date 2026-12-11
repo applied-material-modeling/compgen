@@ -26,7 +26,7 @@
             "random_seed": 0,
             "prefracture_length_fraction": 0.4,
             "prefracture_y_fraction": 0.5,
-            "prefracture_width": 10.0
+            "material_exclusion_width": 10.0
         }
     },
     "filtering": [

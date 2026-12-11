@@ -39,7 +39,7 @@ configurations.
 
 Cases 1, 5, and 10 contain a horizontal initial cohesive fracture that enters
 from the left edge and extends 40% of the model width. The fracture is centered at
-`prefracture_y_fraction = 0.5` and is 10 pixels wide. During ellipse generation,
+`prefracture_y_fraction = 0.5`. During ellipse generation,
 any candidate ellipse that touches this corridor is discarded and another
 candidate is sampled, so the requested ellipse volume fraction remains the
 target rather than being filled by inclusions near the fracture.
@@ -49,7 +49,7 @@ The corridor parameters are generator parameters:
 ```json
 "prefracture_length_fraction": 0.4,
 "prefracture_y_fraction": 0.5,
-"prefracture_width": 10.0
+"material_exclusion_width": 10.0
 ```
 
 The physics crack uses the normalized settings below and scales them by the
@@ -77,7 +77,7 @@ The stopping criterion is configurable per case through
 The default is `0.8` when the parameter is omitted.
 
 `plotting/plot_ellipse_preview.py` creates a starting-geometry verification
-figure. The red outline is the 10-pixel-wide ellipse-exclusion corridor, not a
+figure. The red outline is the material-exclusion corridor, not a
 damaged or fractured region. The black line is the only initialized cohesive
 fracture. It is initialized in the phase-field sub-application using
 `CohesiveDamageIC`, not as a third material in the binary mesh; the corridor

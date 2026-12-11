@@ -50,7 +50,7 @@ def test_prefracture_mask_enters_from_left_by_configured_fraction():
         max_size=10,
         prefracture_length_fraction=0.35,
         prefracture_y_fraction=0.5,
-        prefracture_width=8,
+        material_exclusion_width=8,
         random_seed=42,
     )
 
@@ -72,7 +72,7 @@ def test_ellipses_do_not_touch_prefracture_corridor():
         remove_overlapping_ellipses=True,
         prefracture_length_fraction=0.4,
         prefracture_y_fraction=0.5,
-        prefracture_width=10,
+        material_exclusion_width=10,
         inclusion_material="B",
         random_seed=7,
     )
