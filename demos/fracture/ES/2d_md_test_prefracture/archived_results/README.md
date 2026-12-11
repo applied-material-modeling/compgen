@@ -48,3 +48,10 @@ raw element-damage plots, and exact configurations.
 The SiC-only run completed in 124.88 seconds and the Al-only run completed in
 212.40 seconds. Both used `l = 0.00390625` on the 256-by-256 mesh and the
 same pre-existing fracture geometry as the archived `0.8` runs.
+
+## `narrow_fracture_stop_fraction_0p6_mean_filter_radius_3_2026-12-11`
+
+This archive preserves the active `stop_fraction = 0.6` results before changing
+the input-image mean-filter radius from `3` to `1`. It includes both single-
+material cases, their exact configurations, raw RACCOON files, logs, outputs,
+and temporary files.
