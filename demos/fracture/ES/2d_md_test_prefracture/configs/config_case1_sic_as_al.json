@@ -39,7 +39,7 @@
             "youngs_modulus": 68000.0,
             "poissons_ratio": 0.35,
             "density": 5.0,
-            "l": 0.015,
+            "l": 0.00390625,
             "Gc": 20.0,
             "psic": 90.0
         }
@@ -50,7 +50,7 @@
             "youngs_modulus": 68000.0,
             "poissons_ratio": 0.35,
             "density": 5.0,
-            "l": 0.015,
+            "l": 0.00390625,
             "Gc": 20.0,
             "psic": 90.0
         }

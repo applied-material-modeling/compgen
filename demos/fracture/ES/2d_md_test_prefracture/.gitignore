@@ -1,5 +1,7 @@
 # Results and generated artifacts (not tracked). Code, configs and docs are tracked.
 simulations/*
+archived_results/*
+!archived_results/README.md
 visualizations/
 plotting/logs/
 *.h5
