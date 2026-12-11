@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 which_case="${1:-case2}"
 
 if [[ ! "$which_case" =~ ^case[0-9]+([_a-zA-Z0-9-]+)?$ ]]; then
-    echo "Invalid which_case='$which_case'; expected a case name such as case1 or case1_all_sic." >&2
+    echo "Invalid which_case='$which_case'; expected a case name such as case1 or case1_sic_only." >&2
     exit 1
 fi
 

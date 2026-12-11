@@ -17,8 +17,8 @@ archived_results/narrow_fracture_stop_fraction_0p8_2026-12-11/
 
 The current experiment keeps all other settings unchanged:
 
-- `case1_sic_as_al`: Al properties in both material blocks.
-- `case1_all_sic`: SiC properties in both material blocks.
+- `case_al_only`: Al properties in both material blocks.
+- `case1_sic_only`: SiC properties in both material blocks.
 - Existing pre-fracture geometry: horizontal segment from `(0, 0.5)` to
   `(0.4, 0.5)`.
 - Phase-field length: `l = 0.00390625`.

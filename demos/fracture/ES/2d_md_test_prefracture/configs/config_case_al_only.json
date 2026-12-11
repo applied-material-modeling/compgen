@@ -36,23 +36,23 @@
     "material_A": {
         "type": "materials.FixedMaterialGenerator",
         "params": {
-            "youngs_modulus": 401000.0,
-            "poissons_ratio": 0.19,
+            "youngs_modulus": 68000.0,
+            "poissons_ratio": 0.35,
             "density": 5.0,
             "l": 0.00390625,
-            "Gc": 0.036,
-            "psic": 0.3
+            "Gc": 20.0,
+            "psic": 90.0
         }
     },
     "material_B": {
         "type": "materials.FixedMaterialGenerator",
         "params": {
-            "youngs_modulus": 401000.0,
-            "poissons_ratio": 0.19,
+            "youngs_modulus": 68000.0,
+            "poissons_ratio": 0.35,
             "density": 5.0,
             "l": 0.00390625,
-            "Gc": 0.036,
-            "psic": 0.3
+            "Gc": 20.0,
+            "psic": 90.0
         }
     },
     "material_AB": {
@@ -73,14 +73,14 @@
     "output": {
         "write_files": true,
         "add_density": true,
-        "output_prefix": "alan_case1_all_sic",
-        "output_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case1_all_sic/output"
+        "output_prefix": "alan_case_al_only",
+        "output_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only/output"
     },
     "storage": {
-        "temp_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case1_all_sic/tmp",
+        "temp_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only/tmp",
         "delete_temp_dir": false
     },
-    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case1_all_sic/logs/compgen.log",
+    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only/logs/compgen.log",
     "prefracture": {
         "length_fraction": 0.4,
         "y_fraction": 0.5

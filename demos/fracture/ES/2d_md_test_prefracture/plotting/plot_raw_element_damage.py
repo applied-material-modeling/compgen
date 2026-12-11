@@ -23,7 +23,7 @@ import numpy as np
 
 DEFAULT_EXODUS = Path(
     "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture"
-    "/simulations/case1_sic_as_al/tmp/tmpt393uck7/output_0_fracture0.e"
+    "/simulations/case_al_only/tmp/tmpt393uck7/output_0_fracture0.e"
 )
 DEFAULT_OUTPUT = Path(__file__).resolve().parent / "visualizations/raw_element_damage.png"
 

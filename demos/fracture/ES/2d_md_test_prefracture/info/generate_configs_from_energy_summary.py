@@ -40,9 +40,9 @@ CIRCLE_RADIUS = 24
 
 EXPECTED_CASES = set(range(1, 11))
 # Case 1 with SiC (material_B) artificially given Al's (material_A) properties.
-SIC_AS_AL_NAME = "case1_sic_as_al"
+SIC_AS_AL_NAME = "case_al_only"
 # Case 1 with the whole domain given SiC's (original material_B) properties.
-ALL_SIC_NAME = "case1_all_sic"
+ALL_SIC_NAME = "case1_sic_only"
 MODE_I = "I"
 MODE_II = "II"
 
