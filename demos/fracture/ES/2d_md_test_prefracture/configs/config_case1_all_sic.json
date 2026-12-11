@@ -30,7 +30,7 @@
         "type": "racoon.execute_racoon_simulations",
         "physics": "2d/fracture_prefracture",
         "params": {
-            "stop_fraction": 0.8
+            "stop_fraction": 0.6
         }
     },
     "material_A": {
