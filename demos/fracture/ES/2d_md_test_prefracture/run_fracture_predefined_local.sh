@@ -7,13 +7,14 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # simulations/. The default preserves the original direct-run behavior.
 which_case="${1:-case2}"
 
-if [[ ! "$which_case" =~ ^case[0-9]+$ ]]; then
-    echo "Invalid which_case='$which_case'; expected a case name such as case0 or case10." >&2
+if [[ ! "$which_case" =~ ^case[0-9]+([_a-zA-Z0-9-]+)?$ ]]; then
+    echo "Invalid which_case='$which_case'; expected a case name such as case1 or case1_all_sic." >&2
     exit 1
 fi
 
-if [[ ! -f "$SCRIPT_DIR/config_${which_case}.json" ]]; then
-    echo "Configuration file not found: $SCRIPT_DIR/config_${which_case}.json" >&2
+CONFIG_FILE="$SCRIPT_DIR/configs/config_${which_case}.json"
+if [[ ! -f "$CONFIG_FILE" ]]; then
+    echo "Configuration file not found: $CONFIG_FILE" >&2
     exit 1
 fi
 

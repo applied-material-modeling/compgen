@@ -15,9 +15,9 @@ from compgen import runner
 if __name__ == "__main__":
     os.chdir(DEMO_DIR)
     which_case = os.environ.get("COMPGEN_FRACTURE_CASE", "case1")
-    if not which_case.startswith("case") or not which_case[4:].isdigit():
+    if not which_case.startswith("case") or not which_case[4:].replace("_", "").isalnum():
         raise ValueError(
-            f"Invalid COMPGEN_FRACTURE_CASE={which_case!r}; expected a case name such as case0 or case10."
+            f"Invalid COMPGEN_FRACTURE_CASE={which_case!r}; expected a case name such as case1 or case1_all_sic."
         )
 
     fracture_config = DEMO_DIR / "configs" / f"config_{which_case}.json"
