@@ -1,8 +1,28 @@
+# Brennan's diagnosis, things we've tried.
+
+We tried `mean_filter.radius = 1` versus the previous value of `3` and did not
+see a change in the damage results.
+
 # Possible reasons for diffuse fracturing
 
 This note records possible explanations for the broad damage bands observed in
 the 2D Raccoon phase-field fracture simulations in this directory. It is a
 diagnostic guide, not a prescription to submit a new simulation.
+
+## Current resolution experiment
+
+We are testing `l = 0.015` on the current 256 by 256 mesh:
+
+```text
+l = 0.015
+h = 1/256 = 0.00390625
+l/h = 3.84
+```
+
+This replaces the earlier sensitivity-test value `l = 0.00390625`, for which
+`l/h = 1`. The generated configurations and the exact Raccoon inputs should be
+verified after regeneration. The controlled first run is the single-material
+`case_al_only` case.
 
 ## Reference model
 
@@ -23,7 +43,7 @@ be reliable.
 
 ## Highest-priority issue: the length scale is under-resolved
 
-The active configuration uses:
+The earlier active configuration used:
 
 ```text
 l = 0.00390625
@@ -43,9 +63,9 @@ narrow, under-resolved sensitivity test, as documented in
 mesh-dependent and may appear smeared, unstable, or otherwise unlike a clean
 localized crack.
 
-The earlier archived runs used `l = 0.015`, which corresponds to about 3.84
-elements per length scale on the same mesh. That is still a modest resolution,
-but it is a more useful first debugging case.
+The current experiment uses `l = 0.015`, corresponding to about 3.84 elements
+per length scale. This is a more useful first debugging case than the earlier
+under-resolved sensitivity test.
 
 ## Verify the generated input, not only the JSON configuration
 
@@ -187,9 +207,9 @@ consistency issues would make the results harder to interpret.
    `input.i`, `fracture.i`, and the log for the same run.
 2. **Inspect time index 0.** Determine whether the broad region exists before
    loading propagates the crack.
-3. **Use a resolved single-material test.** Start with `l = 0.015` on the
-   existing 256 by 256 mesh, or refine the mesh substantially if `l` must remain
-   `0.00390625`.
+3. **Use a resolved single-material test.** The current experiment uses
+   `l = 0.015` on the existing 256 by 256 mesh. A refined-mesh comparison would
+   still be needed if a narrower `l` is required physically.
 4. **Compare raw nodal fields.** Use several damage thresholds before relying
    on interpolated or element-max plots.
 5. **Compare single-material cases.** This separates regularization problems

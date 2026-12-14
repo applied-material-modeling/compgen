@@ -33,7 +33,7 @@ def _decode_names(values: np.ndarray) -> list[str]:
     return [b"".join(row).decode("utf-8", errors="ignore").strip() for row in values]
 
 
-def load_damage_mesh(path: Path, time_index: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, str]:
+def load_damage_mesh(path: Path, time_index: int | None) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, str]:
     """Load coordinates, connectivity, nodal damage, and time from Exodus."""
     with Dataset(path, mode="r") as exodus:
         coords = np.column_stack((exodus.variables["coordx"][:], exodus.variables["coordy"][:]))
@@ -49,10 +49,12 @@ def load_damage_mesh(path: Path, time_index: int) -> tuple[np.ndarray, np.ndarra
         except ValueError as error:
             raise ValueError(f"No nodal damage variable named 'd'; found {nodal_names}") from error
 
-        damage = np.asarray(exodus.variables[f"vals_nod_var{damage_variable}"][time_index], dtype=float)
         times = np.asarray(exodus.variables["time_whole"][:], dtype=float)
+        if time_index is None:
+            time_index = len(times) - 1
         if not 0 <= time_index < len(times):
             raise IndexError(f"time index {time_index} is outside 0..{len(times) - 1}")
+        damage = np.asarray(exodus.variables[f"vals_nod_var{damage_variable}"][time_index], dtype=float)
 
     return coords, connectivity, damage, float(times[time_index]), damage_variable.__str__()
 
@@ -117,7 +119,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exodus", type=Path, default=DEFAULT_EXODUS)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--time-index", type=int, default=0)
+    parser.add_argument(
+        "--time-index",
+        type=int,
+        default=None,
+        help="Exodus time index (default: last available index).",
+    )
     parser.add_argument("--threshold", type=float, default=0.5)
     args = parser.parse_args()
     plot_raw_damage(args.exodus, args.output, args.time_index, args.threshold)

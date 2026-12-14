@@ -4,9 +4,9 @@ Run from this directory with the `moose_genesis` environment active.
 
 ## 1. Edit shared settings
 
-Change `config_template.json`. Shared settings include the phase-field length
-and stopping criterion; the current defaults are `l = 0.00390625` and
-`stop_fraction = 0.6`.
+Change `config_template.json`. Shared settings include the 256 x 256 grid,
+phase-field length, and stopping criterion; the current defaults are
+`l = 0.015` and `stop_fraction = 0.6`.
 
 ## 2. Regenerate configs
 
@@ -58,9 +58,12 @@ For the unaggregated nodal field, use:
 ```bash
 python plotting/plot_raw_nodal_damage.py \
     --exodus simulations/case1_sic_only/tmp/<run>/output_0_fracture0.e \
-    --time-index 9 \
-    --output simulations/case1_sic_only/output/raw_nodal_damage/final_t9.png
+    --output simulations/case1_sic_only/output/raw_nodal_damage/final_last_nodal_damage.png
 ```
+
+If `--time-index` is omitted, the diagnostic plotters use the last available
+Exodus time index. Use `--time-index N` only when a specific intermediate state
+is desired.
 
 This plots the Exodus nodal `d` values directly at their original coordinates;
 it does not convert them to element values or interpolate them to a regular

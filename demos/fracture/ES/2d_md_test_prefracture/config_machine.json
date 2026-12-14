@@ -7,7 +7,7 @@
     "mpi": {
         "executable": "mpirun",
         "rank_command": "-np",
-        "ranks": "4"
+        "ranks": "20"
     },
     "storage": {},
     "verbose": false,

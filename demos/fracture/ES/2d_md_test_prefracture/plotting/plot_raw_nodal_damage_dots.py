@@ -16,6 +16,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from netCDF4 import Dataset
 
 from plot_raw_nodal_damage import DEFAULT_EXODUS, load_nodal_damage
 
@@ -76,7 +77,7 @@ def plot_nodal_damage_dots(
 
 def default_initial_output(output_path: Path) -> Path:
     """Return the default sibling filename for the initial-state plot."""
-    name = re.sub(r"^final_t\d+", "initial_t0", output_path.name)
+    name = re.sub(r"^final_(?:t\d+|last)", "initial_t0", output_path.name)
     if name == output_path.name:
         name = f"initial_t0_{output_path.name}"
     return output_path.with_name(name)
@@ -91,7 +92,12 @@ def main() -> None:
         type=Path,
         help="Output path for the time-index-0 plot (default: next to --output).",
     )
-    parser.add_argument("--time-index", type=int, default=0)
+    parser.add_argument(
+        "--time-index",
+        type=int,
+        default=None,
+        help="Exodus time index (default: last available index).",
+    )
     parser.add_argument(
         "--marker-size",
         type=float,
@@ -102,10 +108,14 @@ def main() -> None:
     if args.marker_size <= 0:
         parser.error("--marker-size must be positive")
 
+    time_index = args.time_index
+    if time_index is None:
+        with Dataset(args.exodus, mode="r") as exodus:
+            time_index = len(exodus.variables["time_whole"]) - 1
     initial_output = args.initial_output or default_initial_output(args.output)
     plot_nodal_damage_dots(args.exodus, initial_output, 0, args.marker_size)
-    if args.time_index != 0:
-        plot_nodal_damage_dots(args.exodus, args.output, args.time_index, args.marker_size)
+    if time_index != 0:
+        plot_nodal_damage_dots(args.exodus, args.output, time_index, args.marker_size)
 
 
 if __name__ == "__main__":

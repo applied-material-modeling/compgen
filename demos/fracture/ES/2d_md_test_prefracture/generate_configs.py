@@ -30,7 +30,7 @@ INFO_DIR = DEMO_DIR / "info"
 CSV_PATH = INFO_DIR / "energy_summary.csv"
 BASELINE_PATH = DEMO_DIR / "config_template.json"
 CONFIG_DIR = DEMO_DIR / "configs"
-# Single circle of material B used by the no-inclusion variants.  Pixel centre
+# Single circle of material B used by the no-inclusion variants. Pixel centre
 # and radius are in the 256 x 256 grid, so the circle is 40 px from the top
 # and right edges.
 CIRCLE_PATH = INFO_DIR / "top_right_circle_B.npy"
