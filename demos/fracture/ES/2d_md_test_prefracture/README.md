@@ -18,6 +18,18 @@ This regenerates cases 0–10 plus `case_al_only` and `case1_sic_only`. It uses
 `info/energy_summary.csv` for interface parameters and writes configs under
 `configs/`. Do not edit generated configs directly.
 
+The aluminum-only `psic` sweep is generated separately:
+
+```bash
+python generate_psic_configs.py
+```
+
+This writes `config_case_al_only_psic_90.json`,
+`config_case_al_only_psic_100.json`, `config_case_al_only_psic_500.json`,
+`config_case_al_only_psic_1000.json`, and `config_case_al_only_psic_2000.json`.
+The `90` case is the original aluminum value. Each sweep case has separate
+simulation output, temporary, and log directories.
+
 ## 3. Run simulations
 
 Run one case:
@@ -37,6 +49,7 @@ The special single-material cases can be run the same way:
 ```bash
 ./run_fracture_predefined_local.sh case_al_only
 ./run_fracture_predefined_local.sh case1_sic_only
+./run_fracture_predefined_local.sh case_al_only_psic_500
 ```
 
 Results, logs, and temporary files are kept under the matching

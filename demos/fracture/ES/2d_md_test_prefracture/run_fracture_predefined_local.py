@@ -2,6 +2,7 @@
 
 import sys
 import os
+import re
 from pathlib import Path
 
 
@@ -15,9 +16,12 @@ from compgen import runner
 if __name__ == "__main__":
     os.chdir(DEMO_DIR)
     which_case = os.environ.get("COMPGEN_FRACTURE_CASE", "case1")
-    if which_case not in {"case_al_only", "case1_sic_only"} and (
-        not which_case.startswith("case") or not which_case[4:].isdigit()
-    ):
+    valid_case = (
+        which_case in {"case_al_only", "case1_sic_only"}
+        or re.fullmatch(r"case\d+", which_case) is not None
+        or re.fullmatch(r"case_al_only_psic_\d+", which_case) is not None
+    )
+    if not valid_case:
         raise ValueError(
             f"Invalid COMPGEN_FRACTURE_CASE={which_case!r}; expected a case name such as case1 or case1_sic_only."
         )

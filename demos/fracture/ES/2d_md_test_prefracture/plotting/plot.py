@@ -20,7 +20,10 @@ from scipy.interpolate import LinearNDInterpolator
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SIMULATIONS_DIR = os.path.join(SCRIPT_DIR, "..", "simulations")
 # Available generated cases. Select a subset in CASES_TO_PLOT if needed.
-CASES = tuple(f"case{i}" for i in range(11)) + ("case_al_only", "case1_sic_only")
+CASES = (
+    tuple(f"case{i}" for i in range(11))
+    + ("case_al_only", "case1_sic_only", "case_al_only_psic_45", "case_al_only_psic_120", "case_al_only_psic_500", "case_al_only_psic_2000", "case_al_only_psic_15000")
+)
 CASES_TO_PLOT = CASES
 # Enable or disable each type of plot here.
 PLOT_RESULTS = True
