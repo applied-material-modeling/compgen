@@ -376,7 +376,7 @@ eta = 1.5
   
   # Limits to prevent the time step from getting too small or too large
   dtmin = 1e-8
-  dtmax = 1e-2
+  dtmax = 1e-3
   
   end_time = 1
   nl_abs_tol = 1e-08
