@@ -32,6 +32,26 @@ and `config_case_al_only_psic_15000.json`.
 The `90` case is the original aluminum value. Each sweep case has separate
 simulation output, temporary, and log directories.
 
+The aluminum-only `dtmax` sweep is generated separately:
+
+```bash
+python generate_dtmax_configs.py
+```
+
+This writes cases for `dtmax = 0.0005`, `0.001`, and `0.002`, each with
+separate simulation output, temporary, and log directories.
+
+The three requested runs at `dtmax = 0.000125` are also generated:
+
+```text
+case_al_only_dtmax_0p000125
+case1_sic_only_dtmax_0p000125
+case1_al_and_sic_dtmax_0p000125
+```
+
+The first two use the single-circle configurations. The combined case uses the
+distributed SiC inclusion configuration from `case1`.
+
 ## 3. Run simulations
 
 Run one case:

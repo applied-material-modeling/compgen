@@ -33,6 +33,12 @@ CASES = (
         "case_al_only_psic_1000",
         "case_al_only_psic_2000",
         "case_al_only_psic_15000",
+        "case_al_only_dtmax_0p0005",
+        "case_al_only_dtmax_0p001",
+        "case_al_only_dtmax_0p002",
+        "case_al_only_dtmax_0p000125",
+        "case1_sic_only_dtmax_0p000125",
+        "case1_al_and_sic_dtmax_0p000125",
     )
 )
 CASES_TO_PLOT = CASES

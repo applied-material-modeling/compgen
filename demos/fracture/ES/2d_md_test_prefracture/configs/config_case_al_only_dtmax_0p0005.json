@@ -1,0 +1,89 @@
+{
+    "number": 1,
+    "nthreads": 1,
+    "mesh_file": "mesh.exo",
+    "L": [
+        1.0,
+        1.0
+    ],
+    "generator": {
+        "type": "gen.FromNumpyGenerator",
+        "params": {
+            "filename": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/info/top_right_circle_B.npy"
+        }
+    },
+    "filtering": [
+        {
+            "type": "filters.mean_filter",
+            "params": {
+                "radius": 3
+            }
+        }
+    ],
+    "mesh": {
+        "type": "mesh.generate_mesh_2d",
+        "params": {
+            "run_sculpt": false
+        }
+    },
+    "executor": {
+        "type": "racoon.execute_racoon_simulations",
+        "physics": "2d/fracture_prefracture",
+        "params": {
+            "stop_fraction": 0.6,
+            "dtmax": 0.0005
+        }
+    },
+    "material_A": {
+        "type": "materials.FixedMaterialGenerator",
+        "params": {
+            "youngs_modulus": 68000.0,
+            "poissons_ratio": 0.35,
+            "density": 5.0,
+            "l": 0.015,
+            "Gc": 20.0,
+            "psic": 90.0
+        }
+    },
+    "material_B": {
+        "type": "materials.FixedMaterialGenerator",
+        "params": {
+            "youngs_modulus": 68000.0,
+            "poissons_ratio": 0.35,
+            "density": 5.0,
+            "l": 0.015,
+            "Gc": 20.0,
+            "psic": 90.0
+        }
+    },
+    "material_AB": {
+        "type": "materials.FixedMaterialGenerator",
+        "params": {
+            "GI_c": 0.006795958152249551,
+            "GII_c": 0.0033013478987102226,
+            "normal_strength": 6746.404,
+            "shear_strength": 1589.39,
+            "eta": 1.5
+        }
+    },
+    "fracture": {
+        "ncrack": 8,
+        "L_avg": 0.1,
+        "L_cov": 0.3
+    },
+    "output": {
+        "write_files": true,
+        "add_density": true,
+        "output_prefix": "alan_case_al_only_dtmax_0p0005",
+        "output_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_dtmax_0p0005/output"
+    },
+    "storage": {
+        "temp_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_dtmax_0p0005/tmp",
+        "delete_temp_dir": false
+    },
+    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_dtmax_0p0005/logs/compgen.log",
+    "prefracture": {
+        "length_fraction": 0.4,
+        "y_fraction": 0.5
+    }
+}

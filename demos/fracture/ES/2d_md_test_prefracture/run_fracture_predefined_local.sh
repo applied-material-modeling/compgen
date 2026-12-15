@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # simulations/. The default preserves the original direct-run behavior.
 which_case="${1:-case2}"
 
-if [[ ! "$which_case" =~ ^case([0-9]+|_al_only|1_sic_only|_al_only_psic_[0-9]+)$ ]]; then
+if [[ ! "$which_case" =~ ^case([0-9]+|_al_only|1_sic_only|_al_only_psic_[0-9]+|_al_only_dtmax_[0-9]+p[0-9]+|1_sic_only_dtmax_[0-9]+p[0-9]+|1_al_and_sic_dtmax_[0-9]+p[0-9]+)$ ]]; then
     echo "Invalid which_case='$which_case'; expected a case name such as case1 or case1_sic_only." >&2
     exit 1
 fi

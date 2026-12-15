@@ -196,6 +196,7 @@ def execute_racoon_simulations(
     settings={},
     output_name="output",
     stop_fraction=0.8,
+    dtmax=1e-3,
 ):
     """
     Execute the RACOON simulations for a given physics template and mesh.
@@ -294,6 +295,7 @@ def execute_racoon_simulations(
                 + settings.get("racoon", {}).get("options", [])
                 + ["-i", "input.i"]
                 + [f"stop_fraction={stop_fraction}"]
+                + [f"dtmax={dtmax}"]
                 + mat_subs
                 + target_subs
                 + output_subs
