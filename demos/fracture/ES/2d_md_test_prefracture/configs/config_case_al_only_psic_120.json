@@ -41,7 +41,7 @@
             "density": 5.0,
             "l": 0.015,
             "Gc": 20.0,
-            "psic": 100.0
+            "psic": 120.0
         }
     },
     "material_B": {
@@ -52,7 +52,7 @@
             "density": 5.0,
             "l": 0.015,
             "Gc": 20.0,
-            "psic": 100.0
+            "psic": 120.0
         }
     },
     "material_AB": {
@@ -73,14 +73,14 @@
     "output": {
         "write_files": true,
         "add_density": true,
-        "output_prefix": "alan_case_al_only_psic_100",
-        "output_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_psic_100/output"
+        "output_prefix": "alan_case_al_only_psic_120",
+        "output_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_psic_120/output"
     },
     "storage": {
-        "temp_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_psic_100/tmp",
+        "temp_dir": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_psic_120/tmp",
         "delete_temp_dir": false
     },
-    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_psic_100/logs/compgen.log",
+    "log_file": "/home/bbrunsvik/projects/ai4ns/compgen/demos/fracture/ES/2d_md_test_prefracture/simulations/case_al_only_psic_120/logs/compgen.log",
     "prefracture": {
         "length_fraction": 0.4,
         "y_fraction": 0.5

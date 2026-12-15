@@ -25,8 +25,10 @@ python generate_psic_configs.py
 ```
 
 This writes `config_case_al_only_psic_90.json`,
-`config_case_al_only_psic_100.json`, `config_case_al_only_psic_500.json`,
-`config_case_al_only_psic_1000.json`, and `config_case_al_only_psic_2000.json`.
+`config_case_al_only_psic_120.json`, `config_case_al_only_psic_150.json`,
+`config_case_al_only_psic_200.json`, `config_case_al_only_psic_500.json`,
+`config_case_al_only_psic_1000.json`, `config_case_al_only_psic_2000.json`,
+and `config_case_al_only_psic_15000.json`.
 The `90` case is the original aluminum value. Each sweep case has separate
 simulation output, temporary, and log directories.
 

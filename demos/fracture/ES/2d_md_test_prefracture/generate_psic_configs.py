@@ -11,7 +11,7 @@ from pathlib import Path
 DEMO_DIR = Path(__file__).resolve().parent
 SOURCE_PATH = DEMO_DIR / "configs" / "config_case_al_only.json"
 CONFIG_DIR = DEMO_DIR / "configs"
-PSIC_VALUES = (45, 90, 100, 120, 500, 1000, 2000, 15000)
+PSIC_VALUES = (90, 120, 150, 200, 500, 1000, 2000, 15000)
 
 
 def make_config(source: dict, psic: int) -> dict:
