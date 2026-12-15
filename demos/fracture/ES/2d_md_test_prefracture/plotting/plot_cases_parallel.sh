@@ -33,8 +33,8 @@ declare -a case_names
 
 echo "Starting ${#cases[@]} plotting processes with $INNER_WORKERS inner worker(s) each."
 for case_name in "${cases[@]}"; do
-    if [[ ! "$case_name" =~ ^case([0-9]|10)$ ]]; then
-        echo "Invalid case name: $case_name (expected case0 through case10)" >&2
+    if [[ ! "$case_name" =~ ^case([0-9]|10|_al_only|1_sic_only|_al_only_psic_[0-9]+)$ ]]; then
+        echo "Invalid case name: $case_name" >&2
         exit 1
     fi
 
