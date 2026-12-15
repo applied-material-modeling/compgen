@@ -27,7 +27,7 @@ Consistent unit system: **MPa - mm - N (- tonne - s)**.
 | density         | uniform      | [0.5, 23.0]     | g/cm^3| Advisor range (~foam to ~osmium). Recorded only - no effect on the quasi-static solve. |
 | l               | fixed        | 0.015           | mm    | Phase-field regularization length. SHARED between A and B (single template variable), and must stay resolved by the mesh (element ~0.0039 at 256^2), so not randomized. |
 | Gc              | loguniform   | [0.005, 300]    | N/mm  | Fracture energy release rate. Spans glass/ceramic (~0.005-0.1) through polymers (~0.3) to ductile metals (~10-300 kJ/m^2). From fracture-toughness tables (Gc = K_Ic^2 / E). |
-| psic            | loguniform   | [0.5, 300]      | MPa   | Critical strain-energy density (strength-like). From tensile-strength tables, but capped so specimens can fracture within the 5% applied-strain loading window (see caveat). |
+| psic            | loguniform   | [0.5, 300]      | MPa   | Critical strain-energy density (strength-like). From tensile-strength tables, but capped so specimens can fracture within the 0.1% applied-strain loading window (see caveat). |
 
 ## Interface / cohesive zone (material_AB)
 
@@ -42,11 +42,11 @@ Consistent unit system: **MPa - mm - N (- tonne - s)**.
 ## Caveats / notes
 
 - **Loading window couples to psic.** The template applies a displacement ramp
-  `function='t'` to `end_time=5e-2` on a domain `L=1.0`, i.e. max ~5% applied
-  strain. Available elastic strain-energy density is ~0.5*E*(0.05)^2 = 0.00125*E,
+  `function='t'` to `end_time=1e-3` on a domain `L=1.0`, i.e. max ~0.1% applied
+  strain. Available elastic strain-energy density is ~0.5*E*(0.001)^2 = 5e-7*E,
   so for stiff materials psic up to a few hundred MPa can still fracture, but
   soft + high-psic draws may not crack in-window. If too few debug runs
-  fracture, narrow the `psic` upper bound or raise `end_time`.
+  fracture, narrow the `psic` upper bound.
 - **Interface vs bulk.** Draws are independent, so occasionally the interface
   will be stronger/tougher than the bulk (bulk/cohesive failure dominates
   instead of debonding). That is expected when exploring the full space; bias

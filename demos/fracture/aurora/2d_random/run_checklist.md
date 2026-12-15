@@ -27,4 +27,5 @@ For the one-node debug run: select=1 x number=8 = 8 samples (subject to the one-
 	- Confirm `select x number` unique fracture_random_*.h5 files landed in output_dir.
 	- Each .h5 has a `material_properties` group recording the drawn A/B/AB values.
 	- Check a healthy fraction actually fractured (inspect_h5.py / plot_results.py).
-	  If too few crack, narrow the `psic` range or raise `end_time` (5% strain now).
+	  If too few crack, narrow the `psic` range; fracture `end_time` is fixed at
+	  `1e-3`.

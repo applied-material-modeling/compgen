@@ -1,4 +1,3 @@
 # Critical updates
 
-- Restore `end_time = 5e-2` for normal runs. It is currently set much shorter
-  intentionally for debugging.
+- Fracture runs use `end_time = 1e-3` in the active 3D physics template.
