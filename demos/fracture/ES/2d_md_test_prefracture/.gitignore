@@ -13,6 +13,7 @@ plotting/logs/
 *.svg
 *.gif
 *.pid
+*.status
 *.exitcode
 __pycache__/
 *.pyc
