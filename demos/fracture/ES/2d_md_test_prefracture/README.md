@@ -14,9 +14,19 @@ phase-field length, and stopping criterion; the current defaults are
 python generate_configs.py
 ```
 
-This regenerates cases 0–10 plus `case_al_only` and `case1_sic_only`. It uses
-`info/energy_summary.csv` for interface parameters and writes configs under
-`configs/`. Do not edit generated configs directly.
+This regenerates cases 0–10 plus `case_al_only`, `case1_sic_only`, and
+`case1_sic_only_picard`. It uses `info/energy_summary.csv` for interface
+parameters and writes configs under `configs/`. Do not edit generated configs
+directly.
+
+The Picard configuration is written as
+`configs/config_case1_sic_only_picard.json`. It uses the same all-SiC material
+and single-circle setup as `case1_sic_only`, but selects the fixed-point physics
+directory `2d/fracture_picard`. Unlike the older baseline configurations, the
+Picard configuration uses `dtmax = 0.003` rather than `0.000125`.
+
+The corresponding aluminum-only Picard configuration is
+`configs/config_case_al_only_picard.json`.
 
 The aluminum-only `psic` sweep is generated separately:
 
@@ -72,6 +82,7 @@ The special single-material cases can be run the same way:
 ./run_fracture_predefined_local.sh case_al_only
 ./run_fracture_predefined_local.sh case1_sic_only
 ./run_fracture_predefined_local.sh case_al_only_psic_500
+./run_fracture_predefined_local.sh case1_sic_only_picard
 ```
 
 Results, logs, and temporary files are kept under the matching
@@ -108,3 +119,30 @@ the requested output, using the corresponding `initial_t0_...` filename. Use
 
 For circular dots instead of square node markers, use
 `plotting/plot_raw_nodal_damage_dots.py` with the same arguments.
+
+## Picard/fixed-point findings
+
+The original fracture input is a staggered MultiApp calculation: mechanics
+transfers `psie_active` to the fracture sub-application, fracture updates damage
+`d`, and damage is transferred back. Without fixed-point settings, this is
+effectively one mechanics/fracture pass per time step.
+
+The Picard variant repeats those mechanics/fracture transfers within a time
+step until the damage field converges. It is configured in:
+
+```text
+/home/bbrunsvik/projects/ai4ns/compgen/compgen/physics/2d/fracture_picard/template.i
+```
+
+It uses `SolutionChangeNormFixedPoint` on `d`, allows up to 50 fixed-point
+passes, disables the parent residual as the coupling criterion, and applies a
+direct damage-change tolerance of `1e-6`. Its adaptive time stepper targets six
+fixed-point passes, increases `dt` by `1.2` below five passes, holds it between
+five and seven passes, and decreases it by `0.5` above seven passes.
+
+This is distinct from Newton iterations inside an individual mechanics solve.
+The Picard loop may improve coupling consistency, but each accepted time step
+Compare reaction force, damage localization, stress fields, fixed-point pass
+counts, and accepted time-step history against the non-Picard case. The
+aluminum-only test was completed and archived under
+`archived_results/al_only_picard_2026-12-17`.

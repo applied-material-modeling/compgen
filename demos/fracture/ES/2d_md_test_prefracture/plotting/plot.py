@@ -24,7 +24,9 @@ CASES = (
     tuple(f"case{i}" for i in range(11))
     + (
         "case_al_only",
+        "case_al_only_picard",
         "case1_sic_only",
+        "case1_sic_only_picard",
         "case_al_only_psic_90",
         "case_al_only_psic_120",
         "case_al_only_psic_150",

@@ -41,8 +41,12 @@ CIRCLE_RADIUS = 24
 EXPECTED_CASES = set(range(1, 11))
 # Case 1 with SiC (material_B) artificially given Al's (material_A) properties.
 SIC_AS_AL_NAME = "case_al_only"
+SIC_AS_AL_PICARD_NAME = "case_al_only_picard"
 # Case 1 with the whole domain given SiC's (original material_B) properties.
 ALL_SIC_NAME = "case1_sic_only"
+ALL_SIC_PICARD_NAME = "case1_sic_only_picard"
+PICARD_PHYSICS = "2d/fracture_picard"
+PICARD_DTMAX = 0.003
 MODE_I = "I"
 MODE_II = "II"
 
@@ -155,6 +159,17 @@ def make_sic_as_al_config(template: dict, modes: dict[str, dict[str, str]]) -> d
     return single_circle_generator(config)
 
 
+def make_sic_as_al_picard_config(
+    template: dict, modes: dict[str, dict[str, str]]
+) -> dict:
+    """Create the aluminum-only single-circle case using the Picard physics input."""
+    config = make_config(template, 1, modes, name=SIC_AS_AL_PICARD_NAME)
+    config["material_B"]["params"] = deepcopy(config["material_A"]["params"])
+    config["executor"]["physics"] = PICARD_PHYSICS
+    config["executor"]["params"]["dtmax"] = PICARD_DTMAX
+    return single_circle_generator(config)
+
+
 def make_all_sic_config(template: dict, modes: dict[str, dict[str, str]]) -> dict:
     """Case 1 with the whole domain given material B's (SiC's) bulk properties.
 
@@ -164,6 +179,17 @@ def make_all_sic_config(template: dict, modes: dict[str, dict[str, str]]) -> dic
     """
     config = make_config(template, 1, modes, name=ALL_SIC_NAME)
     config["material_A"]["params"] = deepcopy(config["material_B"]["params"])
+    return single_circle_generator(config)
+
+
+def make_all_sic_picard_config(
+    template: dict, modes: dict[str, dict[str, str]]
+) -> dict:
+    """Create the all-SiC single-circle case using the Picard physics input."""
+    config = make_config(template, 1, modes, name=ALL_SIC_PICARD_NAME)
+    config["material_A"]["params"] = deepcopy(config["material_B"]["params"])
+    config["executor"]["physics"] = PICARD_PHYSICS
+    config["executor"]["params"]["dtmax"] = PICARD_DTMAX
     return single_circle_generator(config)
 
 
@@ -212,7 +238,9 @@ def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_P
 
     for name, make in (
         (SIC_AS_AL_NAME, make_sic_as_al_config),
+        (SIC_AS_AL_PICARD_NAME, make_sic_as_al_picard_config),
         (ALL_SIC_NAME, make_all_sic_config),
+        (ALL_SIC_PICARD_NAME, make_all_sic_picard_config),
     ):
         output_path = CONFIG_DIR / f"config_{name}.json"
         config = make(template, cases[1])

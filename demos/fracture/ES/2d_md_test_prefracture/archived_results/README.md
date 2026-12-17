@@ -4,6 +4,13 @@ Generated simulation results are intentionally kept outside Git because the
 Exodus, HDF5, and temporary RACCOON files are large. The archive directory is
 ignored by the demo `.gitignore`.
 
+## `al_only_picard_2026-12-17`
+
+This archive preserves the aluminum-only Picard/fixed-point test, including the
+exact generated configuration, simulation output, Exodus/HDF5 files, diagnostic
+damage plots, and run/plot logs. The test used `2d/fracture_picard` with
+`dtmax = 0.003`.
+
 ## `prefracture_l0p015_single_material_2026-12-11`
 
 This directory preserves the completed single-material runs before changing

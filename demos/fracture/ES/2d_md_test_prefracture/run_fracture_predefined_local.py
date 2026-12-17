@@ -17,7 +17,12 @@ if __name__ == "__main__":
     os.chdir(DEMO_DIR)
     which_case = os.environ.get("COMPGEN_FRACTURE_CASE", "case1")
     valid_case = (
-        which_case in {"case_al_only", "case1_sic_only"}
+        which_case in {
+            "case_al_only",
+            "case_al_only_picard",
+            "case1_sic_only",
+            "case1_sic_only_picard",
+        }
         or re.fullmatch(r"case\d+", which_case) is not None
         or re.fullmatch(r"case_al_only_psic_\d+", which_case) is not None
         or re.fullmatch(r"case_al_only_dtmax_\d+p\d+", which_case) is not None
