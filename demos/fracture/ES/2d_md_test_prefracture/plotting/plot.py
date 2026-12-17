@@ -25,6 +25,10 @@ CASES = (
     + (
         "case_al_only",
         "case_al_only_picard",
+        "case_al_only_dtmax_0p001",
+        "case_al_only_dtmax_0p003",
+        "case_al_only_picard_dtmax_0p001",
+        "case_al_only_picard_dtmax_0p003",
         "case1_sic_only",
         "case1_sic_only_picard",
         "case_al_only_psic_90",

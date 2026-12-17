@@ -14,8 +14,8 @@ phase-field length, and stopping criterion; the current defaults are
 python generate_configs.py
 ```
 
-This regenerates cases 0–10 plus `case_al_only`, `case1_sic_only`, and
-`case1_sic_only_picard`. It uses `info/energy_summary.csv` for interface
+This regenerates cases 0–10 plus the single-material comparison cases, including
+`case_al_only`, `case1_sic_only`, and the Picard/dtmax variants. It uses `info/energy_summary.csv` for interface
 parameters and writes configs under `configs/`. Do not edit generated configs
 directly.
 
@@ -26,7 +26,18 @@ directory `2d/fracture_picard`. Unlike the older baseline configurations, the
 Picard configuration uses `dtmax = 0.003` rather than `0.000125`.
 
 The corresponding aluminum-only Picard configuration is
-`configs/config_case_al_only_picard.json`.
+`configs/config_case_al_only_picard.json`. The four aluminum-only comparison
+configs are:
+
+```text
+case_al_only_picard_dtmax_0p003   # Picard, dtmax = 0.003
+case_al_only_picard_dtmax_0p001   # Picard, dtmax = 0.001
+case_al_only_dtmax_0p003          # non-Picard, dtmax = 0.003
+case_al_only_dtmax_0p001          # non-Picard, dtmax = 0.001
+```
+
+Each case has separate output, temporary, and log directories. These configs
+are prepared only; this workflow does not start the simulations.
 
 The aluminum-only `psic` sweep is generated separately:
 
@@ -83,6 +94,10 @@ The special single-material cases can be run the same way:
 ./run_fracture_predefined_local.sh case1_sic_only
 ./run_fracture_predefined_local.sh case_al_only_psic_500
 ./run_fracture_predefined_local.sh case1_sic_only_picard
+./run_fracture_predefined_local.sh case_al_only_picard_dtmax_0p003
+./run_fracture_predefined_local.sh case_al_only_picard_dtmax_0p001
+./run_fracture_predefined_local.sh case_al_only_dtmax_0p003
+./run_fracture_predefined_local.sh case_al_only_dtmax_0p001
 ```
 
 Results, logs, and temporary files are kept under the matching
@@ -142,7 +157,8 @@ five and seven passes, and decreases it by `0.5` above seven passes.
 
 This is distinct from Newton iterations inside an individual mechanics solve.
 The Picard loop may improve coupling consistency, but each accepted time step
-Compare reaction force, damage localization, stress fields, fixed-point pass
-counts, and accepted time-step history against the non-Picard case. The
+can require several mechanics/fracture passes. Compare reaction force, damage
+localization, stress fields, fixed-point pass counts, and accepted time-step
+history against the non-Picard case. The
 aluminum-only test was completed and archived under
 `archived_results/al_only_picard_2026-12-17`.

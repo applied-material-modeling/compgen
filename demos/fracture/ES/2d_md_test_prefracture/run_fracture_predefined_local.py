@@ -24,6 +24,8 @@ if __name__ == "__main__":
             "case1_sic_only_picard",
         }
         or re.fullmatch(r"case\d+", which_case) is not None
+        or re.fullmatch(r"case_al_only(?:_picard)?_dtmax_0p00[13]", which_case)
+        is not None
         or re.fullmatch(r"case_al_only_psic_\d+", which_case) is not None
         or re.fullmatch(r"case_al_only_dtmax_\d+p\d+", which_case) is not None
         or re.fullmatch(r"case1_al_and_sic_dtmax_\d+p\d+", which_case) is not None

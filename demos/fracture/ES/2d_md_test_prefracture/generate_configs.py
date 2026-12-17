@@ -42,11 +42,15 @@ EXPECTED_CASES = set(range(1, 11))
 # Case 1 with SiC (material_B) artificially given Al's (material_A) properties.
 SIC_AS_AL_NAME = "case_al_only"
 SIC_AS_AL_PICARD_NAME = "case_al_only_picard"
+AL_ONLY_DTMAX_001_NAME = "case_al_only_dtmax_0p001"
+AL_ONLY_DTMAX_003_NAME = "case_al_only_dtmax_0p003"
+AL_ONLY_PICARD_DTMAX_001_NAME = "case_al_only_picard_dtmax_0p001"
+AL_ONLY_PICARD_DTMAX_003_NAME = "case_al_only_picard_dtmax_0p003"
 # Case 1 with the whole domain given SiC's (original material_B) properties.
 ALL_SIC_NAME = "case1_sic_only"
 ALL_SIC_PICARD_NAME = "case1_sic_only_picard"
 PICARD_PHYSICS = "2d/fracture_picard"
-PICARD_DTMAX = 0.003
+BASELINE_PHYSICS = "2d/fracture_prefracture"
 MODE_I = "I"
 MODE_II = "II"
 
@@ -166,8 +170,63 @@ def make_sic_as_al_picard_config(
     config = make_config(template, 1, modes, name=SIC_AS_AL_PICARD_NAME)
     config["material_B"]["params"] = deepcopy(config["material_A"]["params"])
     config["executor"]["physics"] = PICARD_PHYSICS
-    config["executor"]["params"]["dtmax"] = PICARD_DTMAX
+    config["executor"]["params"]["dtmax"] = 0.003
     return single_circle_generator(config)
+
+
+def make_al_only_dtmax_config(
+    template: dict,
+    modes: dict[str, dict[str, str]],
+    name: str,
+    dtmax: float,
+    physics: str = BASELINE_PHYSICS,
+) -> dict:
+    """Create an aluminum-only single-circle case at a selected maximum dt."""
+    config = make_config(template, 1, modes, name=name)
+    config["material_B"]["params"] = deepcopy(config["material_A"]["params"])
+    config["executor"]["physics"] = physics
+    config["executor"]["params"]["dtmax"] = dtmax
+    return single_circle_generator(config)
+
+
+def make_al_only_dtmax_001_config(
+    template: dict, modes: dict[str, dict[str, str]]
+) -> dict:
+    return make_al_only_dtmax_config(
+        template, modes, AL_ONLY_DTMAX_001_NAME, 0.001
+    )
+
+
+def make_al_only_dtmax_003_config(
+    template: dict, modes: dict[str, dict[str, str]]
+) -> dict:
+    return make_al_only_dtmax_config(
+        template, modes, AL_ONLY_DTMAX_003_NAME, 0.003
+    )
+
+
+def make_al_only_picard_dtmax_001_config(
+    template: dict, modes: dict[str, dict[str, str]]
+) -> dict:
+    return make_al_only_dtmax_config(
+        template,
+        modes,
+        AL_ONLY_PICARD_DTMAX_001_NAME,
+        0.001,
+        physics=PICARD_PHYSICS,
+    )
+
+
+def make_al_only_picard_dtmax_003_config(
+    template: dict, modes: dict[str, dict[str, str]]
+) -> dict:
+    return make_al_only_dtmax_config(
+        template,
+        modes,
+        AL_ONLY_PICARD_DTMAX_003_NAME,
+        0.003,
+        physics=PICARD_PHYSICS,
+    )
 
 
 def make_all_sic_config(template: dict, modes: dict[str, dict[str, str]]) -> dict:
@@ -189,7 +248,7 @@ def make_all_sic_picard_config(
     config = make_config(template, 1, modes, name=ALL_SIC_PICARD_NAME)
     config["material_A"]["params"] = deepcopy(config["material_B"]["params"])
     config["executor"]["physics"] = PICARD_PHYSICS
-    config["executor"]["params"]["dtmax"] = PICARD_DTMAX
+    config["executor"]["params"]["dtmax"] = 0.003
     return single_circle_generator(config)
 
 
@@ -239,6 +298,10 @@ def generate_configs(csv_path: Path = CSV_PATH, baseline_path: Path = BASELINE_P
     for name, make in (
         (SIC_AS_AL_NAME, make_sic_as_al_config),
         (SIC_AS_AL_PICARD_NAME, make_sic_as_al_picard_config),
+        (AL_ONLY_DTMAX_001_NAME, make_al_only_dtmax_001_config),
+        (AL_ONLY_DTMAX_003_NAME, make_al_only_dtmax_003_config),
+        (AL_ONLY_PICARD_DTMAX_001_NAME, make_al_only_picard_dtmax_001_config),
+        (AL_ONLY_PICARD_DTMAX_003_NAME, make_al_only_picard_dtmax_003_config),
         (ALL_SIC_NAME, make_all_sic_config),
         (ALL_SIC_PICARD_NAME, make_all_sic_picard_config),
     ):
