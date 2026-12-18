@@ -419,7 +419,18 @@ def test_run_single_writes_compressed_output(monkeypatch, tmp_path, mode):
         assert ("compgen_compression_version" in f.attrs) == (mode is not None)
 
 
-@pytest.mark.parametrize("setting", ["lossy", {}, {"mode": "zip"}])
+@pytest.mark.parametrize("mode", compression.MODES)
+def test_output_compression_accepts_mode_name(mode):
+    """A bare mode means the same in a config as in the Python API."""
+    settings = runner.output_compression({"output": {"compression": mode}})
+    assert settings == runner.output_compression(
+        {"output": {"compression": {"mode": mode}}}
+    )
+    assert settings == compression.CompressionSettings(mode)
+    assert runner.output_compression({"output": {}}) is None
+
+
+@pytest.mark.parametrize("setting", ["zip", 5, {}, {"mode": "zip"}])
 def test_bad_compression_settings_abort_before_drawing(monkeypatch, setting):
     """A config error must not surface only after the first solve."""
     gen = _CountingGenerator()

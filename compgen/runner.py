@@ -898,7 +898,8 @@ def run_single(img, material_A, material_B, material_AB, config):
 
 
 def output_compression(config):
-    """Settings from ``output.compression``, or None to write plain files.
+    """Settings from ``output.compression`` (a mode name or a dictionary), or None
+    to write plain files.
 
     Raises:
         ValueError: unknown or invalid settings.
@@ -906,10 +907,6 @@ def output_compression(config):
     settings = (config.get("output") or {}).get("compression")
     if settings is None:
         return None
-    if not isinstance(settings, dict):
-        raise ValueError(
-            f"output.compression must be a dictionary of settings, got {settings!r}"
-        )
     return compression.CompressionSettings.create(settings)
 
 

@@ -412,9 +412,10 @@ def _store_index(out, name, index, settings):
 def _store_field(out, name, data, base_shape, settings, order=None):
     """Store a ``(steps, ...) + base_shape`` field with SZ3.
 
-    Each component is scaled to [-1, 1] and stored as its own 1-D stream, one
-    chunk per step. The array is flat because SZ3 does not compress chunks that
-    have a dimension of length 1. `order`, if given, sorts the elements.
+    Each component is scaled to [-1, 1]. The array is stored flat, with one chunk
+    per component per step, so that each chunk is a single 1-D stream. It is flat
+    because SZ3 does not compress chunks that have a dimension of length 1.
+    `order`, if given, sorts the elements.
     """
     values = data.reshape(data.shape[0], -1, math.prod(base_shape))
     scale = np.abs(values).max(axis=(0, 1)).astype(np.float64)

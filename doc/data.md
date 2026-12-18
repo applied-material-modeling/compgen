@@ -144,7 +144,7 @@ The material distribution, response fields, and stimuli fields stored in the sam
 
 ### Settings
 
-These are the keys of `output.compression` in the configuration, and of the `settings` dictionary in Python.
+These are the keys of `output.compression` in the configuration, and of the `settings` dictionary in Python.  In both, a mode name alone, such as `"compression": "lossless"`, selects that mode with the default settings.
 
 | Key | Default | Meaning |
 |---|---|---|
