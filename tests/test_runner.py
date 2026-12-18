@@ -24,10 +24,11 @@
 
 """Tests for runner orchestration, focused on retryable vs fatal failures."""
 
+import h5py
 import numpy as np
 import pytest
 
-from compgen import runner
+from compgen import compression, runner
 
 NUMBER = 4
 FACTOR = 3  # cap = FACTOR * NUMBER draws
@@ -370,3 +371,62 @@ def test_joint_materials_generator(monkeypatch):
     config["material_A"] = {}
     with pytest.raises(ValueError, match="not both"):
         runner.run("unused.json")
+
+
+def _write_config(tmp_path, output):
+    return {
+        "dim": 2,
+        "L": 1.0,
+        "mesh_file": "m.e",
+        "storage": {"temp_dir": str(tmp_path), "delete_temp_dir": True},
+        "mesh": {"type": "fake.mesh"},
+        "executor": {"type": "fake.exec", "physics": "x"},
+        "output": {"output_dir": str(tmp_path / "out"), **output},
+    }
+
+
+@pytest.mark.parametrize("mode", [None, *compression.MODES])
+def test_run_single_writes_compressed_output(monkeypatch, tmp_path, mode):
+    """`output.compression` changes how results are stored, not what they hold."""
+    data = np.zeros((2, 500, 3))
+    data[1] = np.sin(np.arange(1500) / 100).reshape(500, 3)
+    field = {"type": "vector", "shape": (3,), "data": data}
+    result = {
+        "index": 7,
+        "unstructured_mesh": {"element_fields": {"responses": {"q": field}}},
+    }
+    objs = {
+        "fake.mesh": lambda *_a, **_k: None,
+        "fake.exec": lambda *_a, **_k: [result],
+    }
+    monkeypatch.setattr(runner, "get_object_from_module", objs.get)
+    output = {"compression": {"mode": mode, "error_bound": 1e-4}} if mode else {}
+    (tmp_path / "out").mkdir()
+    config = _write_config(tmp_path, output)
+    assert runner.run_single(np.zeros((4, 4), bool), {}, {}, {}, config) == [result]
+
+    (path,) = (tmp_path / "out").iterdir()
+    assert path.name.startswith("result_") and path.name.endswith("_7.h5")
+    loaded = compression.load(path)
+    assert loaded["index"] == 7
+    stored = loaded["unstructured_mesh"]["element_fields"]["responses"]["q"]["data"]
+    error = np.abs(stored - data).max()
+    if mode in (None, "lossless"):
+        assert error == 0
+    else:
+        assert 0 < error <= 1e-4
+    with h5py.File(path, "r") as f:
+        assert ("compgen_compression_version" in f.attrs) == (mode is not None)
+
+
+@pytest.mark.parametrize("setting", ["lossy", {}, {"mode": "zip"}])
+def test_bad_compression_settings_abort_before_drawing(monkeypatch, setting):
+    """A config error must not surface only after the first solve."""
+    gen = _CountingGenerator()
+    config = _config({"type": "filters.mean_filter", "params": {}}, 1)
+    config["output"]["compression"] = setting
+    monkeypatch.setattr(runner.utils, "load_json", lambda _files: config)
+    monkeypatch.setattr(runner, "setup_generator", lambda *_a: gen)
+    with pytest.raises(ValueError, match="compression"):
+        runner.run("unused.json")
+    assert gen.draws == 0

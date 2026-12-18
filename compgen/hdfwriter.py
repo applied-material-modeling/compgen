@@ -28,6 +28,28 @@ import h5py
 import numpy as np
 
 
+def write_group(group, data_dict):
+    """Write a dictionary of data into an open HDF5 group.
+
+    Args:
+        group (h5py.Group): Group (or file) to write to.
+        data_dict (dict): Dictionary containing data to write.
+    """
+    for key, value in data_dict.items():
+        if isinstance(value, dict):
+            write_group(group.create_group(key), value)
+        elif isinstance(value, list):
+            subgroup = group.create_group(key)
+            for i, item in enumerate(value):
+                subgroup.attrs[str(i)] = item
+        elif isinstance(value, (int, float, str)):
+            group.attrs[key] = value
+        elif isinstance(value, tuple):
+            group.create_dataset(key, data=np.array(value, dtype=int))
+        else:
+            group.create_dataset(key, data=value)
+
+
 def write_hdf5(filename, data_dict):
     """Write a dictionary of data to an HDF5 file.
 
@@ -36,22 +58,4 @@ def write_hdf5(filename, data_dict):
         data_dict (dict): Dictionary containing data to write.
     """
     with h5py.File(filename, "w") as hdf:
-
-        def recursive_write(group, data):
-            for key, value in data.items():
-                if isinstance(value, dict):
-                    subgroup = group.create_group(key)
-                    recursive_write(subgroup, value)
-                elif isinstance(value, list):
-                    subgroup = group.create_group(key)
-                    for i, item in enumerate(value):
-                        subgroup.attrs[str(i)] = item
-                elif isinstance(value, (int, float, str)):
-                    group.attrs[key] = value
-                else:
-                    if isinstance(value, tuple):
-                        group.create_dataset(key, data=np.array(value, dtype=int))
-                    else:
-                        group.create_dataset(key, data=value)
-
-        recursive_write(hdf, data_dict)
+        write_group(hdf, data_dict)

@@ -36,7 +36,7 @@ import time
 import numpy as np
 import multiprocess
 
-from compgen import temp, hdfwriter, utils, mesh, filters, moose
+from compgen import compression, temp, hdfwriter, utils, mesh, filters, moose
 
 logger = logging.getLogger(__name__)
 
@@ -223,6 +223,9 @@ class _RunStats:  # pylint: disable=too-many-instance-attributes
                 f"Output              : {out.get('output_dir', 'output')}/"
                 f"{out.get('output_prefix', 'result')}_*.h5"
             )
+            comp = out.get("compression")
+            mode = comp.get("mode") if isinstance(comp, dict) else comp
+            lines.append(f"Compression         : {mode or 'none'}")
         else:
             lines.append("Output              : not written (write_files = false)")
         if self.number is not None:
@@ -385,6 +388,8 @@ def _run(config, config_files, log, stats):
         logger.info(
             "Running compgen with configuration files: %s", ", ".join(config_files)
         )
+
+    output_compression(config)  # reject bad settings before doing any work
 
     # Create the output directory if it doesn't exist
     write_files = config.get("output", {}).get("write_files", True)
@@ -861,10 +866,13 @@ def run_single(img, material_A, material_B, material_AB, config):
             continue
 
         try:
-            with open(
-                os.path.join(output_dir, f"{output_prefix}_{uid}_{idx}.h5"), "wb"
-            ) as f:
-                hdfwriter.write_hdf5(f, result)
+            fname = os.path.join(output_dir, f"{output_prefix}_{uid}_{idx}.h5")
+            settings = output_compression(config)
+            if settings is not None:
+                compression.write_compressed(fname, result, settings)
+            else:
+                with open(fname, "wb") as f:
+                    hdfwriter.write_hdf5(f, result)
         except Exception as e:
             if log:
                 logger.error(
@@ -887,6 +895,22 @@ def run_single(img, material_A, material_B, material_AB, config):
         logger.info("Problem %s: Completed computation successfully", uid)
 
     return res
+
+
+def output_compression(config):
+    """Settings from ``output.compression``, or None to write plain files.
+
+    Raises:
+        ValueError: unknown or invalid settings.
+    """
+    settings = (config.get("output") or {}).get("compression")
+    if settings is None:
+        return None
+    if not isinstance(settings, dict):
+        raise ValueError(
+            f"output.compression must be a dictionary of settings, got {settings!r}"
+        )
+    return compression.CompressionSettings.create(settings)
 
 
 def filter_params(filter_func, filter_spec, refs):

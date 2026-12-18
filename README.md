@@ -30,6 +30,35 @@ compgen provides a simple API (`runner.run`) for doing all of this based on json
 
 There are examples of each file type to make up the 2D and 3D demos, described below.
 
+## Compressed output
+
+Result files are large.  Set `output.compression` in the problem file to store them compressed:
+
+```json
+"output": {
+    "compression": {"mode": "lossless+lossy", "error_bound": 1e-5}
+}
+```
+
+| Mode | Field data | Everything else | Typical size |
+|---|---|---|---|
+| `lossless` | bit-exact | bit-exact | 17-20% |
+| `lossy` | within `error_bound` | single precision | 15-21% |
+| `lossless+lossy` | within `error_bound` | single precision, then compressed | 5-7% |
+
+The same modes are available for existing files:
+
+```python
+from compgen import compression
+
+compression.compress_file("result.h5", "small.h5", "lossless+lossy")
+compression.compress_file("result.h5", "small.h5", {"mode": "lossy", "error_bound": 1e-4}, overwrite=True)
+compression.decompress_file("small.h5", "restored.h5")
+data = compression.load("small.h5")  # nested dictionary; also reads uncompressed files
+```
+
+See [doc/data.md](doc/data.md#compressed-files) for all settings and the file layout.
+
 ## GPU mode
 
 Every physics can also run on GPUs, with Kokkos assembly and materials and device PETSc.
@@ -46,6 +75,8 @@ First set environment variables:
 ## Run the tests
 
 Run the tests with `pytest`.  The general tests in the `tests` directory do not require MOOSE and are quick and cheap to run.  The verification tests in `tests/verification` are more expensive and require MOOSE.  The CPU/GPU equivalence tests in `tests/gpu` need a GPU build of MOOSE and a GPU, and are skipped unless `COMPGEN_TEST_DEVICE` is set (see [doc/gpu.md](doc/gpu.md)).
+
+The compression tests use three full result files in `tests/reference`, stored with [Git LFS](https://git-lfs.com) (340 MB).  Run `git lfs pull` to fetch them; without them those tests are skipped.
 
 ## Run the demos
 

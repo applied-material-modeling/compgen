@@ -38,6 +38,7 @@ dependencies = [
     "numpy",
     "scipy",
     "h5py",
+    "hdf5plugin>=7.1",
     "scikit-image",
     "gstools",
     "multiprocess",
