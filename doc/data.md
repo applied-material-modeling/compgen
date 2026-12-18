@@ -149,7 +149,7 @@ These are the keys of `output.compression` in the configuration, and of the `set
 | Key | Default | Meaning |
 |---|---|---|
 | `mode` | required | `"lossless"`, `"lossy"` or `"lossless+lossy"` |
-| `error_bound` | `1e-5` | Largest error of the field data, relative to the largest magnitude of each tensor component over the mesh and all time steps. Above 2^-23 (about 1.2e-7) and below 1. Not used by `lossless` |
+| `error_bound` | `1e-5` | Largest error of the field data, relative to the largest magnitude of each tensor component over all elements and time steps of the stored field. Grid fields rebuilt from the mesh have the error of their mesh field; grid fields stored on their own are scaled by their own largest magnitude. Above 2^-23 (about 1.2e-7) and below 1. Not used by `lossless` |
 | `codec`, `level`, `shuffle` | `"zstd"`, `9`, `"bitshuffle"` | [Blosc2](https://www.blosc.org) settings: codec (`blosclz`, `lz4`, `lz4hc`, `zlib`, `zstd`), level (0-9) and prefilter (`none`, `shuffle`, `bitshuffle`). Not used by `lossy` |
 | `min_size` | `1000` | Datasets smaller than this many bytes, such as the generalized stimuli and responses, are stored unchanged |
 | `keep_grid` | `false` | Store the grid fields instead of rebuilding them from the mesh fields |
@@ -158,5 +158,5 @@ These are the keys of `output.compression` in the configuration, and of the `set
 
 - **Field data** (the stimuli and responses on the mesh or grid).  In the lossy modes each component is divided by its largest magnitude and compressed with [SZ3](https://github.com/szcompressor/SZ3), as a flat array ordered by time step, component, then element.  Fields containing NaN or infinity are stored exactly instead, with a warning.
 - **Other data**.  64-bit integers are stored in 32 bits where they fit.  Floating point data, in practice the nodal coordinates, is stored in single precision: always in the lossy modes, but only where that is exact in `lossless`.  Blosc2 is then applied, except in `lossy`.
-- **Grid data**.  A grid field that is exactly a projection of a mesh field is not stored.  `grid/cell_fields/compgen_element_index` gives the mesh element of each grid cell instead, and the field is rebuilt from the mesh on reading.  `material_generated` is not such a projection, so it is always stored.
+- **Grid data**.  A grid field that is exactly a projection of a mesh field, and has no attributes on its `data`, is not stored.  `grid/cell_fields/compgen_element_index` gives the mesh element of each grid cell instead, and the field is rebuilt from the mesh on reading.  `material_generated` is not such a projection, so it is always stored.
 - **Attributes** starting with `compgen_` describe the compression.  They are removed on decompression.

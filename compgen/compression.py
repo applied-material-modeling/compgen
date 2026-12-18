@@ -88,8 +88,9 @@ class CompressionSettings:
     Args:
         mode (str): ``"lossless"``, ``"lossy"`` or ``"lossless+lossy"``.
         error_bound (float): Maximum absolute error of the lossy field data,
-            relative to the maximum magnitude of each tensor component over the
-            mesh and all time steps. Unused by ``"lossless"``.
+            relative to the maximum magnitude of each tensor component over all
+            elements and time steps of the stored field. Rebuilt grid fields
+            inherit the error of their mesh field. Unused by ``"lossless"``.
         codec (str): Blosc2 codec. Unused by ``"lossy"``, like the next two.
         level (int): Blosc2 compression level, 0 to 9.
         shuffle (str): Blosc2 prefilter: ``"none"``, ``"shuffle"`` or
@@ -309,7 +310,11 @@ def _compress_group(source, out, settings, projection):
         data = item[()]
         if item.nbytes < settings.min_size or item.size == 0 or item.ndim == 0:
             stored = out.create_dataset(name, data=data)
-        elif projection is not None and projection.matches(item, data):
+        elif (
+            projection is not None
+            and not item.attrs  # rebuilt data has nowhere to keep them
+            and projection.matches(item, data)
+        ):
             out.attrs[_REBUILD_DTYPE] = data.dtype.str
             out.attrs[_SHAPE] = data.shape
             continue
@@ -464,6 +469,8 @@ class _GridProjection:
 def _read_dataset(dataset):
     """Read a dataset of a compressed or plain file in its original form."""
     data = dataset[()]
+    if isinstance(data, np.generic):
+        data = np.asarray(data)  # so that it is not mistaken for an attribute
     attrs = dataset.attrs
     if _SCALE in attrs:
         shape = tuple(int(n) for n in attrs[_SHAPE])

@@ -334,7 +334,33 @@ def test_grid_that_is_not_a_projection_is_kept(tmp_path, mode):
     name = "grid/cell_fields/material/data"
     assert_same_bits(restored[name][1], expected[name][1], name)
     name = "grid/cell_fields/responses/s/data"
-    np.testing.assert_allclose(restored[name][1], expected[name][1], atol=4.0)
+    # Stored on its own, so the bound is relative to its own largest magnitude
+    original = expected[name][1]
+    error = np.abs(restored[name][1] - original).max(axis=(0, 1, 2, 3))
+    bound = 0 if mode == "lossless" else 1e-5
+    assert np.all(error <= bound * np.abs(original).max(axis=(0, 1, 2, 3)))
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_dataset_attributes_and_scalars_survive(tmp_path, mode):
+    """Attributes on datasets, projected grid data included, and scalar datasets
+    are not part of the compgen format but must not be lost or changed."""
+    src, _ = write_source(tmp_path, make_result())
+    with h5py.File(src, "r+") as f:
+        f["grid/cell_fields/responses/s/data"].attrs["units"] = "MPa"
+        f["unstructured_mesh/element_fields/responses/s/data"].attrs["units"] = "MPa"
+        f["scalar"] = np.float64(1.5)
+        f["single"] = np.float32(2.5)
+    expected = read_plain(src)
+    packed, restored = round_trip(src, tmp_path, mode)
+    for name, (attrs, _) in expected.items():
+        assert restored[name][0] == attrs, name
+    again = tmp_path / "plain.h5"
+    hdfwriter.write_hdf5(again, compression.load(packed))
+    rewritten = read_plain(again)
+    for name in ("scalar", "single"):
+        assert_same_bits(restored[name][1], expected[name][1], name)
+        assert_same_bits(rewritten[name][1], expected[name][1], name)
 
 
 @pytest.mark.parametrize("mode", MODES)
