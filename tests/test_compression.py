@@ -38,9 +38,9 @@ MODES = compression.MODES
 
 # Largest accepted compressed size, as a fraction of the original
 MAX_SIZE = {
-    "elasticity": {"lossless": 0.22, "lossy": 0.16, "lossless+lossy": 0.075},
-    "flow_curves": {"lossless": 0.20, "lossy": 0.16, "lossless+lossy": 0.065},
-    "thermal_conductivity": {"lossless": 0.19, "lossy": 0.22, "lossless+lossy": 0.07},
+    "elasticity": {"lossless": 0.22, "lossy": 0.145, "lossless+lossy": 0.062},
+    "flow_curves": {"lossless": 0.20, "lossy": 0.135, "lossless+lossy": 0.045},
+    "thermal_conductivity": {"lossless": 0.19, "lossy": 0.205, "lossless+lossy": 0.056},
 }
 
 
@@ -174,6 +174,10 @@ def test_reference_round_trip(reference, mode, tmp_path):
     assert_matches(restored, expected, None if mode == "lossless" else 1e-5)
     assert packed.stat().st_size < MAX_SIZE[name][mode] * path.stat().st_size
     with h5py.File(packed, "r") as f:
+        sorted_elements = (
+            "compgen_element_order" in f["unstructured_mesh/element_fields"]
+        )
+        assert sorted_elements == (mode != "lossless")
         # Only the generated structure needs storing on the grid
         fields = f["grid/cell_fields"]
         assert "data" in fields["material_generated"]
@@ -361,6 +365,34 @@ def test_dataset_attributes_and_scalars_survive(tmp_path, mode):
     for name in ("scalar", "single"):
         assert_same_bits(restored[name][1], expected[name][1], name)
         assert_same_bits(rewritten[name][1], expected[name][1], name)
+
+
+@pytest.mark.parametrize("dim,n", [(2, 60), (3, 24)])
+@pytest.mark.parametrize("shuffled", [True, False])
+def test_elements_are_sorted_only_if_smaller(tmp_path, dim, n, shuffled):
+    """Scattered elements are sorted for SZ3 and come back in their own order;
+    sorting a mesh that is already in raster order is not worth storing."""
+    result = make_result(dim=dim, n=n)
+    del result["grid"]
+    if shuffled:
+        unstructured = result["unstructured_mesh"]
+        fields = unstructured["element_fields"]
+        order = np.random.default_rng(1).permutation(n**dim)
+        unstructured["connectivity"] = unstructured["connectivity"][order]
+        for field in (
+            fields["material"],
+            fields["stimuli"]["e"],
+            fields["responses"]["s"],
+        ):
+            field["data"] = field["data"][:, order]
+    src, expected = write_source(tmp_path, result)
+    packed, restored = round_trip(src, tmp_path, "lossless+lossy")
+    with h5py.File(packed, "r") as f:
+        stored = "compgen_element_order" in f["unstructured_mesh/element_fields"]
+    assert stored == shuffled
+    name = "unstructured_mesh/coords"
+    restored[name] = expected[name]  # rounded to single precision
+    assert_matches(restored, expected, 1e-5)
 
 
 @pytest.mark.parametrize("mode", MODES)

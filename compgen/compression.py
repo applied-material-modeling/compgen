@@ -33,7 +33,9 @@ Three modes are available (see ``doc/data.md``):
   the rest.
 
 In every mode the grid arrays that are exact projections of a mesh field are
-replaced by one element index per grid cell and rebuilt when read.
+replaced by one element index per grid cell and rebuilt when read. SZ3 also
+compresses better with the elements in a spatially sorted order, so mesh fields
+are sorted first if that makes the file smaller, and unsorted when read.
 """
 
 import contextlib
@@ -71,11 +73,13 @@ _SETTINGS = _PREFIX + "compression_settings"
 _DTYPE = _PREFIX + "dtype"  # original dtype, where the stored one differs
 _SHAPE = _PREFIX + "shape"  # original shape of SZ3 and rebuilt data
 _SCALE = _PREFIX + "scale"  # per-component scale; marks SZ3 data
+_SORTED = _PREFIX + "sorted"  # marks SZ3 data stored in the sorted element order
 _REBUILD_DTYPE = _PREFIX + "rebuild_dtype"  # marks a group with omitted data
 
 _MESH_FIELDS = "unstructured_mesh/element_fields"
 _GRID_FIELDS = "grid/cell_fields"
 _INDEX = _PREFIX + "element_index"
+_ORDER = _PREFIX + "element_order"
 
 # Blosc2 cannot compress a buffer of 2 GiB or more.
 _MAX_CHUNK_BYTES = 2**30
@@ -91,7 +95,8 @@ class CompressionSettings:
             relative to the maximum magnitude of each tensor component over all
             elements and time steps of the stored field. Rebuilt grid fields
             inherit the error of their mesh field. Unused by ``"lossless"``.
-        codec (str): Blosc2 codec. Unused by ``"lossy"``, like the next two.
+        codec (str): Blosc2 codec. ``"lossy"`` only uses it, and the next two,
+            for the index arrays that the compressor adds.
         level (int): Blosc2 compression level, 0 to 9.
         shuffle (str): Blosc2 prefilter: ``"none"``, ``"shuffle"`` or
             ``"bitshuffle"``.
@@ -176,9 +181,7 @@ class CompressionSettings:
 
     @property
     def blosc(self):
-        """HDF5 filter arguments for non-SZ3 data (empty without Blosc2)."""
-        if self.mode == "lossy":
-            return {}
+        """HDF5 filter arguments for Blosc2."""
         return dict(
             hdf5plugin.Blosc2(
                 cname=self.codec, clevel=self.level, filters=_SHUFFLES[self.shuffle]
@@ -246,10 +249,15 @@ def write_compressed(dst, data_dict, settings, overwrite=False):
     settings = CompressionSettings.create(settings)
     with (
         _output_file(dst, overwrite) as out,
-        h5py.File(uuid.uuid4().hex, "w", driver="core", backing_store=False) as source,
+        _memory_file() as source,
     ):
         hdfwriter.write_group(source, data_dict)
         _compress(source, out, settings)
+
+
+def _memory_file():
+    """Open a new HDF5 file that is never written to disk."""
+    return h5py.File(uuid.uuid4().hex, "w", driver="core", backing_store=False)
 
 
 @contextlib.contextmanager
@@ -295,17 +303,20 @@ def _compress(source, out, settings):
     out.attrs[_VERSION] = FORMAT_VERSION
     out.attrs[_SETTINGS] = json.dumps(dataclasses.asdict(settings))
     projection = None if settings.keep_grid else _GridProjection(source)
-    _compress_group(source, out, settings, projection)
+    order = _element_order(source, settings) if settings.lossy else None
+    _compress_group(source, out, settings, projection, order)
     if projection is not None and projection.used:
-        _store_exact(out[_GRID_FIELDS], _INDEX, projection.index, settings)
+        _store_index(out[_GRID_FIELDS], _INDEX, projection.index, settings)
+    if order is not None:
+        _store_index(out[_MESH_FIELDS], _ORDER, order, settings)
 
 
-def _compress_group(source, out, settings, projection):
+def _compress_group(source, out, settings, projection, order):
     for key, value in source.attrs.items():
         out.attrs[key] = value
     for name, item in source.items():
         if isinstance(item, h5py.Group):
-            _compress_group(item, out.create_group(name), settings, projection)
+            _compress_group(item, out.create_group(name), settings, projection, order)
             continue
         data = item[()]
         if item.nbytes < settings.min_size or item.size == 0 or item.ndim == 0:
@@ -327,7 +338,15 @@ def _compress_group(source, out, settings, projection):
             )
             stored = _store_exact(out, name, data, settings)
         else:
-            stored = _store_field(out, name, data, _base_shape(item), settings)
+            on_mesh = item.name.startswith(f"/{_MESH_FIELDS}/")
+            stored = _store_field(
+                out,
+                name,
+                data,
+                _base_shape(item),
+                settings,
+                order if on_mesh else None,
+            )
         for key, value in item.attrs.items():
             stored.attrs[key] = value
 
@@ -370,8 +389,9 @@ def _narrow(data, rounding):
 def _store_exact(out, name, data, settings, rounding=False):
     """Store data in the smallest suitable dtype, with Blosc2 if the mode uses it."""
     stored = _narrow(data, rounding)
-    options = settings.blosc
-    if options:
+    options = {}
+    if settings.mode != "lossy":
+        options = settings.blosc
         # One chunk, or one per time step
         steps = data.ndim >= 3 or data.shape[0] == 1
         row_bytes = stored.nbytes // stored.shape[0]
@@ -383,16 +403,24 @@ def _store_exact(out, name, data, settings, rounding=False):
     return dataset
 
 
-def _store_field(out, name, data, base_shape, settings):
+def _store_index(out, name, index, settings):
+    """Store an index array of the compressor itself, with Blosc2 in every mode."""
+    index = _narrow(index.astype(np.int64), False)
+    return out.create_dataset(name, data=index, chunks=index.shape, **settings.blosc)
+
+
+def _store_field(out, name, data, base_shape, settings, order=None):
     """Store a ``(steps, ...) + base_shape`` field with SZ3.
 
     Each component is scaled to [-1, 1] and stored as its own 1-D stream, one
     chunk per step. The array is flat because SZ3 does not compress chunks that
-    have a dimension of length 1.
+    have a dimension of length 1. `order`, if given, sorts the elements.
     """
     values = data.reshape(data.shape[0], -1, math.prod(base_shape))
     scale = np.abs(values).max(axis=(0, 1)).astype(np.float64)
     scale[scale == 0] = 1.0
+    if order is not None:
+        values = values[:, order]
     scaled = (values / scale).transpose(0, 2, 1).astype(np.float32)
     # Leave room for the rounding to float32, here and (for single precision
     # input) when restoring, so that the total error respects the bound.
@@ -406,7 +434,71 @@ def _store_field(out, name, data, base_shape, settings):
     dataset.attrs[_DTYPE] = data.dtype.str
     dataset.attrs[_SHAPE] = data.shape
     dataset.attrs[_SCALE] = scale
+    if order is not None:
+        dataset.attrs[_SORTED] = True
     return dataset
+
+
+def _raster_order(coords, conn, material=None):
+    """Order of the elements by material, then row by row through the domain.
+
+    Rows run along the last axis. They are as wide as the elements of a regular
+    mesh with the same number of elements, so about as wide as the actual ones.
+    """
+    n = max(round(len(conn) ** (1 / coords.shape[1])), 1)
+    low, span = coords.min(axis=0), np.ptp(coords, axis=0)
+    span[span == 0] = 1.0
+    centroids = ((coords[conn].mean(axis=1) - low) / span * n).T
+    # lexsort takes the most significant key last
+    keys = [centroids[-1], *np.floor(centroids[:-1])[::-1]]
+    if material is not None:
+        keys.append(material)
+    return np.lexsort(keys)
+
+
+def _element_order(source, settings):
+    """Element order to store the mesh fields in, or None to keep theirs.
+
+    Sorting pays off for most meshes, but not all, and the order has to be
+    stored too: compress the fields both ways and compare.
+    """
+    if _MESH_FIELDS not in source:
+        return None
+    unstructured = source["unstructured_mesh"]
+    if "coords" not in unstructured or "connectivity" not in unstructured:
+        return None
+    conn = unstructured["connectivity"][()]
+    fields = [
+        group["data"]
+        for kind in ("stimuli", "responses")
+        for group in source[_MESH_FIELDS].get(kind, {}).values()
+        if _is_field(group["data"])
+        and group["data"].nbytes >= settings.min_size
+        and group["data"].shape[1] == len(conn)
+    ]
+    if not fields:
+        return None
+    material = source[_MESH_FIELDS].get("material/data")
+    if material is not None:
+        material = material[()].reshape(-1)
+        material = material if len(material) == len(conn) else None
+    order = _raster_order(unstructured["coords"][()], conn, material)
+
+    with _memory_file() as trial:
+        kept, resorted = [], [_store_index(trial, "order", order, settings)]
+        for i, field in enumerate(fields):
+            data = field[()]
+            if not np.isfinite(data).all():
+                continue  # not stored with SZ3
+            args = (data, _base_shape(field), settings)
+            kept.append(_store_field(trial, f"kept{i}", *args))
+            resorted.append(_store_field(trial, f"sorted{i}", *args, order))
+        trial.flush()
+        sizes = [
+            sum(dataset.id.get_storage_size() for dataset in group)
+            for group in (kept, resorted)
+        ]
+    return order if sizes[1] < sizes[0] else None
 
 
 def _project(values, index, shape):
@@ -466,8 +558,11 @@ class _GridProjection:
 # --- Decompression ---
 
 
-def _read_dataset(dataset):
-    """Read a dataset of a compressed or plain file in its original form."""
+def _read_dataset(dataset, cache):
+    """Read a dataset of a compressed or plain file in its original form.
+
+    `cache` is a dictionary that keeps the index arrays between calls.
+    """
     data = dataset[()]
     if isinstance(data, np.generic):
         data = np.asarray(data)  # so that it is not mistaken for an attribute
@@ -477,19 +572,29 @@ def _read_dataset(dataset):
         scale = attrs[_SCALE]
         values = data.reshape(shape[0], len(scale), -1).astype(np.float64)
         values *= scale[:, None]
-        data = np.ascontiguousarray(values.transpose(0, 2, 1)).reshape(shape)
+        values = values.transpose(0, 2, 1)
+        if _SORTED in attrs:
+            values = values[:, _read_unsort(dataset.file, cache)]
+        data = np.ascontiguousarray(values).reshape(shape)
     if _DTYPE in attrs:
         data = data.astype(attrs[_DTYPE])
     return data
+
+
+def _read_unsort(root, cache):
+    """Position in the sorted order of each element of the original order."""
+    if _ORDER not in cache:
+        cache[_ORDER] = np.argsort(root[_MESH_FIELDS][_ORDER][()])
+    return cache[_ORDER]
 
 
 def _rebuild(group, cache):
     """Rebuild the omitted ``data`` of a grid field group."""
     root = group.file
     if _INDEX not in cache:
-        cache[_INDEX] = _read_dataset(root[_GRID_FIELDS][_INDEX])
+        cache[_INDEX] = root[_GRID_FIELDS][_INDEX][()]
     field = group.name.removeprefix(f"/{_GRID_FIELDS}/")
-    values = _read_dataset(root[f"{_MESH_FIELDS}/{field}/data"])
+    values = _read_dataset(root[f"{_MESH_FIELDS}/{field}/data"], cache)
     data = _project(values, cache[_INDEX], tuple(group.attrs[_SHAPE]))
     return data.astype(group.attrs[_REBUILD_DTYPE])
 
@@ -501,7 +606,7 @@ def _read_group(group, cache):
         if isinstance(item, h5py.Group):
             yield name, item
         elif not name.startswith(_PREFIX):
-            yield name, (_read_dataset(item), _original_attrs(item))
+            yield name, (_read_dataset(item, cache), _original_attrs(item))
     if _REBUILD_DTYPE in group.attrs:
         yield "data", (_rebuild(group, cache), {})
 

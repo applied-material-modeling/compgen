@@ -43,8 +43,8 @@ Result files are large.  Set `output.compression` in the problem file to store t
 | Mode | Field data | Everything else | Typical size |
 |---|---|---|---|
 | `lossless` | bit-exact | bit-exact | 17-20% |
-| `lossy` | within `error_bound` | single precision | 15-21% |
-| `lossless+lossy` | within `error_bound` | single precision, then compressed | 5-7% |
+| `lossy` | within `error_bound` | single precision | 13-20% |
+| `lossless+lossy` | within `error_bound` | single precision, then compressed | 4-6% |
 
 The same modes are available for existing files:
 
