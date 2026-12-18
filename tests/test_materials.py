@@ -403,8 +403,16 @@ _KG_CONTRAST = {
     "type": "materials.ContrastMaterialGenerator",
     "params": {
         "contrast": {
-            "shear_modulus": {"interval": [1.0e-3, 5.0e5], "alpha": 0.0, "max_contrast": 1.0e3},
-            "bulk_modulus": {"interval": [10.0, 3.0e5], "alpha": 0.0, "max_contrast": 1.0e3},
+            "shear_modulus": {
+                "interval": [1.0e-3, 5.0e5],
+                "alpha": 0.0,
+                "max_contrast": 1.0e3,
+            },
+            "bulk_modulus": {
+                "interval": [10.0, 3.0e5],
+                "alpha": 0.0,
+                "max_contrast": 1.0e3,
+            },
         }
     },
 }
@@ -442,8 +450,10 @@ def test_filtered_generator_single_dicts_and_two_sided_bounds():
 
 def test_filtered_generator_validation_and_give_up():
     """Bad specifications are rejected, and impossible bounds fail after max_attempts."""
-    fixed = {"type": "materials.FixedMaterialGenerator",
-             "params": {"youngs_modulus": 1.0, "poissons_ratio": 0.49}}
+    fixed = {
+        "type": "materials.FixedMaterialGenerator",
+        "params": {"youngs_modulus": 1.0, "poissons_ratio": 0.49},
+    }
     with pytest.raises(ValueError, match="generator"):
         FilteredMaterialGenerator(bounds={"poissons_ratio": [None, 0.45]})
     with pytest.raises(ValueError, match="at least one bound"):
@@ -451,7 +461,9 @@ def test_filtered_generator_validation_and_give_up():
     with pytest.raises(ValueError, match=r"\[min, max\]"):
         FilteredMaterialGenerator(generator=fixed, bounds={"poissons_ratio": 0.45})
     with pytest.raises(ValueError, match="min > max"):
-        FilteredMaterialGenerator(generator=fixed, bounds={"poissons_ratio": [0.4, 0.3]})
+        FilteredMaterialGenerator(
+            generator=fixed, bounds={"poissons_ratio": [0.4, 0.3]}
+        )
     gen = FilteredMaterialGenerator(
         generator=fixed, bounds={"poissons_ratio": [None, 0.45]}, max_attempts=5
     )

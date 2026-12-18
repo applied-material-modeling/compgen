@@ -207,7 +207,9 @@ def generate_mesh_3d(
             sculpt(
                 "micro.tec", prefix="sculpted_", settings=settings, sculpt_input="ims"
             )
-            normalize_mesh("sculpted_micro.e", (L, L, L), (n_mesh,) * 3)  # unit-cell -> domain
+            normalize_mesh(
+                "sculpted_micro.e", (L, L, L), (n_mesh,) * 3
+            )  # unit-cell -> domain
             shutil.move("sculpted_micro.e", os.path.join(cwd, fname))
 
     _validate_mesh(fname, quality_check, max_snap_move, L, n_mesh)

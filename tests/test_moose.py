@@ -389,6 +389,10 @@ def test_gpu_mode_runs_gpu_template(monkeypatch, tmp_path):
         assert cmd[-1] == "--compute-device=xpu"
 
 
+# The process-group tests below check moose internals directly.
+# pylint: disable=protected-access
+
+
 def _session(script):
     """Start a bash script in its own session, as _run_moose_command does."""
     return subprocess.Popen(["bash", "-c", script], start_new_session=True)
@@ -422,7 +426,9 @@ def test_run_moose_command_timeout_stops_group():
     t0 = time.time()
     with pytest.raises(subprocess.TimeoutExpired):
         moose._run_moose_command(
-            ["bash", "-c", "sleep 100 & sleep 100 & wait"], env=None, capture=True,
+            ["bash", "-c", "sleep 100 & sleep 100 & wait"],
+            env=None,
+            capture=True,
             timeout_s=1,
         )
     assert time.time() - t0 < 10
