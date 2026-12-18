@@ -22,25 +22,47 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-# pylint: disable=broad-exception-caught, too-many-branches, too-many-statements, too-many-locals, too-many-return-statements
+# pylint: disable=broad-exception-caught, too-many-branches, too-many-statements, too-many-locals, too-many-return-statements, too-many-lines
 """High-level orchestration for generating structures, meshing, solving, and writing outputs."""
 
 import os
 import uuid
 import queue
 import importlib
+import inspect
 import logging
+import time
 
 import numpy as np
 import multiprocess
 
-from compgen import temp, hdfwriter, utils, mesh, filters
+from compgen import temp, hdfwriter, utils, mesh, filters, moose
 
 logger = logging.getLogger(__name__)
 
 
+# Readable names for failure stages in the run summary.
+_STAGE_LABELS = {
+    "filter": "filter error",
+    "sculpt": "Sculpt failed",
+    "mesher-other": "other mesher error",
+    "quality": "mesh check failed",
+    "non-finite": "NaN/inf node coordinates",
+    "jacobian": "min scaled Jacobian <= 0.1",
+    "snap-flat": "snap: face not flat",
+    "snap-count": "snap: node counts differ",
+    "snap-pairing": "snap: nodes not one-to-one",
+    "snap-topology": "snap: face sides differ",
+    "snap-move": "snap: move above cap",
+    "executor": "solver did not finish",
+    "extractor-setup": "grid extractor setup",
+    "grid-extraction": "grid extraction",
+    "write-output": "writing output",
+}
+
+
 # Sentinels for the two failure modes run_single can report. MESH_FAILED
-# (sculpt / quality / mesh-prep) is backfilled by drawing a new structure;
+# (sculpt / post-mesh checks / mesh-prep) is backfilled by drawing a new structure;
 # EXEC_FAILED (executor, e.g. MOOSE) consumes a slot and is dropped.
 #
 # These must survive being pickled back from a multiprocess.Pool worker, so they
@@ -48,10 +70,15 @@ logger = logging.getLogger(__name__)
 # compared with `is` -- identity does not survive pickling, which silently turned
 # parallel failures into phantom "successes").
 class _Failure:  # pylint: disable=too-few-public-methods
-    """Sentinel marking a failed run_single attempt (pickling-safe)."""
+    """Sentinel marking a failed run_single attempt (pickling-safe).
 
-    def __init__(self, kind):
+    `stage` names the step that failed (e.g. "sculpt", "executor"); it only feeds
+    the end-of-run summary.
+    """
+
+    def __init__(self, kind, stage=None):
         self.kind = kind
+        self.stage = stage
 
 
 MESH_FAILED = _Failure("mesh")
@@ -71,9 +98,178 @@ def _is_exec_failure(r):
     return isinstance(r, _Failure) and r.kind == "exec"
 
 
+def _init_worker_slot(slots):
+    """Pool initializer: give this worker a unique device slot for MOOSE gpu mode.
+
+    Each worker keeps its slot for its lifetime, so concurrent MOOSE runs use disjoint
+    device blocks (see ``moose.build_moose_command``).
+    """
+    os.environ[moose.GPU_SLOT_ENV] = str(slots.get())
+
+
+def _make_pool(nthreads):
+    """A worker pool where each worker has its own device slot (0 .. nthreads - 1)."""
+    slots = multiprocess.Queue()
+    for slot in range(nthreads):
+        slots.put(slot)
+    return multiprocess.Pool(nthreads, initializer=_init_worker_slot, initargs=(slots,))
+
+
 def _run_single_star(args):
-    """Unpack a (img, matA, matB, matAB, config) tuple for use with Pool.imap."""
-    return run_single(*args)
+    """Unpack a (img, matA, matB, matAB, config) tuple for use with a Pool.
+
+    Returns:
+        tuple: (run_single result, wall time in seconds).
+    """
+    t0 = time.perf_counter()
+    res = run_single(*args)
+    return res, time.perf_counter() - t0
+
+
+def _fmt_seconds(sec):
+    """Format a duration as e.g. '1h 02m 03.4s', '2m 03.4s' or '3.4s'."""
+    h, rem = divmod(sec, 3600)
+    m, s = divmod(rem, 60)
+    if h >= 1:
+        return f"{int(h)}h {int(m):02d}m {s:04.1f}s"
+    if m >= 1:
+        return f"{int(m)}m {s:04.1f}s"
+    return f"{s:.1f}s"
+
+
+class _RunStats:  # pylint: disable=too-many-instance-attributes
+    """Counters and timings collected by run() for the end-of-run summary."""
+
+    def __init__(self, config_files):
+        self.config_files = config_files
+        self.t_start = time.perf_counter()
+        self.t_compute = None  # set when computations start
+        self.number = None
+        self.nthreads = None
+        self.cap = None
+        self.predefined = False
+        self.drawn = 0
+        self.gen_failures = 0
+        self.gen_time = 0.0
+        self.worker_errors = 0
+        self.failures = {"mesh": {}, "exec": {}}
+        self.success_times = []
+        self.attempt_time = 0.0
+        self.load_cases = 0
+
+    def record(self, result, elapsed):
+        """Record one finished run_single attempt."""
+        self.attempt_time += elapsed
+        if isinstance(result, _Failure):
+            stages = self.failures[result.kind]
+            stage = result.stage or "unspecified"
+            stages[stage] = stages.get(stage, 0) + 1
+        else:
+            self.success_times.append(elapsed)
+            try:
+                self.load_cases += len(result)
+            except TypeError:
+                pass
+
+    def n_failed(self, kind):
+        """Total failures of `kind` ("mesh" or "exec")."""
+        return sum(self.failures[kind].values())
+
+    def log_summary(self, config, error=None):
+        """Write the multi-line summary to the log."""
+        # pylint: disable=too-many-locals
+        now = time.perf_counter()
+        out = config.get("output", {})
+        succeeded = len(self.success_times)
+        attempts = succeeded + self.n_failed("mesh") + self.n_failed("exec")
+        attempts += self.worker_errors
+
+        # A slot is filled by a success or an executor failure (dropped, not
+        # redrawn); predefined runs fill one slot per structure whatever happens.
+        filled = attempts if self.predefined else succeeded + self.n_failed("exec")
+        lost = attempts - succeeded if self.predefined else self.n_failed("exec")
+        if error is not None:
+            status = f"ABORTED ({type(error).__name__}: {error})"
+        elif self.number is None or filled < self.number:
+            status = "INCOMPLETE (attempt cap reached or generator exhausted)"
+        elif lost:
+            status = f"COMPLETE ({lost} structure(s) failed, no result)"
+        else:
+            status = "COMPLETE"
+
+        def stage_lines(kind):
+            """One indented line per failure stage, most frequent first."""
+            stages = self.failures[kind]
+            rows = sorted(stages.items(), key=lambda kv: (-kv[1], kv[0]))
+            return [f"      {_STAGE_LABELS.get(k, k):<28}: {v}" for k, v in rows]
+
+        def share(n):
+            return (
+                f" of {attempts} ({100 * n / attempts:.0f}%)" if attempts and n else ""
+            )
+
+        lines = [
+            "=" * 64,
+            "compgen run summary",
+            "=" * 64,
+            f"Status              : {status}",
+            f"Config files        : {', '.join(self.config_files)}",
+            f"Generator           : {config.get('generator', {}).get('type')}",
+            f"Mesher              : {config.get('mesh', {}).get('type')}",
+            f"Executor            : {config.get('executor', {}).get('type')}",
+        ]
+        if out.get("write_files", True):
+            lines.append(
+                f"Output              : {out.get('output_dir', 'output')}/"
+                f"{out.get('output_prefix', 'result')}_*.h5"
+            )
+        else:
+            lines.append("Output              : not written (write_files = false)")
+        if self.number is not None:
+            mode = "predefined, positional" if self.predefined else "backfilled"
+            lines += [
+                f"Requested           : {self.number} structures ({mode})",
+                f"Threads             : {self.nthreads}",
+                f"Attempt cap         : {self.cap}",
+            ]
+        lines += [
+            "-" * 64,
+            f"Succeeded           : {succeeded}"
+            + (f"/{self.number}" if self.number is not None else "")
+            + f" ({self.load_cases} load-case results)",
+            f"Structures drawn    : {self.drawn}",
+            f"  generation failed : {self.gen_failures}",
+            f"  run attempts      : {attempts}",
+            f"  mesh failed       : {self.n_failed('mesh')}{share(self.n_failed('mesh'))}"
+            + ("" if self.predefined else " -> redrawn"),
+            *stage_lines("mesh"),
+            f"  executor failed   : {self.n_failed('exec')}{share(self.n_failed('exec'))}"
+            " -> dropped",
+            *stage_lines("exec"),
+            f"  worker errors     : {self.worker_errors}",
+            "-" * 64,
+            f"Total wall time     : {_fmt_seconds(now - self.t_start)}",
+        ]
+        if self.t_compute is not None:
+            wall = now - self.t_compute
+            lines += [
+                f"  setup             : {_fmt_seconds(self.t_compute - self.t_start)}",
+                f"  computations      : {_fmt_seconds(wall)}",
+                f"  structure gen.    : {_fmt_seconds(self.gen_time)}",
+            ]
+            if self.success_times:
+                st = self.success_times
+                lines.append(
+                    f"Per success         : mean {_fmt_seconds(sum(st) / len(st))}, "
+                    f"min {_fmt_seconds(min(st))}, max {_fmt_seconds(max(st))}"
+                )
+                lines.append(f"Wall time / success : {_fmt_seconds(wall / len(st))}")
+            if self.nthreads and self.nthreads > 1 and wall > 0:
+                busy = self.attempt_time / (wall * self.nthreads)
+                lines.append(f"Worker utilization  : {100 * busy:.0f}%")
+        lines.append("=" * 64)
+        for line in lines:
+            logger.info(line)
 
 
 def get_object_from_module(name, prefix="compgen"):
@@ -170,7 +366,20 @@ def run(*config_files):
     config = utils.load_json(config_files)
 
     log = setup_logging(config)
+    stats = _RunStats(config_files)
+    error = None
+    try:
+        return _run(config, config_files, log, stats)
+    except BaseException as e:
+        error = e
+        raise
+    finally:
+        if log:
+            stats.log_summary(config, error)
 
+
+def _run(config, config_files, log, stats):
+    """Body of run(); fills `stats` as it goes."""
     if log:
         logger.info("")
         logger.info(
@@ -190,7 +399,7 @@ def run(*config_files):
     if log:
         logger.info("Setting up generator and materials")
     try:
-        generator = setup_generator(config["generator"])
+        generator = setup_generator(config["generator"], config.get("dim"))
     except Exception as e:
         if log:
             logger.error("Error setting up generator: %s", str(e))
@@ -198,9 +407,42 @@ def run(*config_files):
     if log:
         logger.info("Generator set up successfully")
 
+    n_gen, n_mesh, n_out = check_resolutions(config, generator)
+    if log:
+        logger.info(
+            "Resolutions over the domain [0, L]: image N=%d -> N_mesh=%d -> N_out=%d",
+            n_gen,
+            n_mesh,
+            n_out,
+        )
+        copies = orthogonal_copies(config)
+        if copies > 1:
+            logger.info(
+                "make_orthogonal: the generated cell is mirrored into %d copies per "
+                "side that fill the domain [0, L=%g]. Generator parameters (N=%d and "
+                "every length) and filter lengths refer to the unreplicated cell, of "
+                "side L/%d = %g; L, mesh.params.N and output N refer to the domain.",
+                copies,
+                config["L"],
+                n_gen // copies,
+                copies,
+                config["L"] / copies,
+            )
+
     try:
-        material_a = setup_material(config["material_A"])
-        material_b = setup_material(config["material_B"])
+        # Either one joint generator yielding (A, B) pairs (e.g. sampled contrasts),
+        # or separate, independent generators for A and B.
+        if "materials" in config:
+            if "material_A" in config or "material_B" in config:
+                raise ValueError(
+                    "Give either 'materials' or 'material_A'/'material_B', not both."
+                )
+            material_pairs = setup_material(config["materials"])
+        else:
+            material_pairs = zip(
+                setup_material(config["material_A"]),
+                setup_material(config["material_B"]),
+            )
         # The interface material is only used by interface physics; default to an
         # empty one so other configs can omit it.
         material_ab = setup_material(
@@ -228,14 +470,19 @@ def run(*config_files):
 
     if log:
         logger.info("Starting computations")
+    stats.t_compute = time.perf_counter()
 
     number = config["number"]
     nthreads = config.get("nthreads", 1)
+    # In MOOSE gpu mode every concurrent worker needs its own block of devices
+    moose.check_gpu_capacity(config, nthreads)
     # Predefined structures (e.g. FromNumpyGenerator) are a fixed list, not a
     # stream: redrawing after a mesh failure would wrap around and duplicate an
     # earlier structure. Draw each one exactly once instead.
     predefined = getattr(generator, "predefined", False)
     cap = number if predefined else config.get("max_attempts_factor", 3) * number
+    stats.number, stats.nthreads, stats.cap = number, nthreads, cap
+    stats.predefined = predefined
     if log:
         logger.info("Using %d threads for computation", nthreads)
 
@@ -243,17 +490,21 @@ def run(*config_files):
     # Materials are pulled in lockstep, only when a task is emitted. Generation
     # failures are swallowed and still count against the shared cap, so a flaky
     # generator can't loop forever.
-    mats = zip(material_a, material_b, material_ab)
+    mats = ((a, b, ab) for (a, b), ab in zip(material_pairs, material_ab))
 
     def tasks():
         drawn = 0
         while drawn < cap:
             drawn += 1
+            t0 = time.perf_counter()
             try:
                 img = next(generator)
             except StopIteration:
                 return
             except Exception as e:  # pylint: disable=broad-exception-caught
+                stats.drawn += 1
+                stats.gen_failures += 1
+                stats.gen_time += time.perf_counter() - t0
                 if log:
                     logger.error(
                         "Generation failed (attempt %d/%d), redrawing: %s",
@@ -262,6 +513,8 @@ def run(*config_files):
                         str(e),
                     )
                 continue
+            stats.drawn += 1
+            stats.gen_time += time.perf_counter() - t0
             try:
                 mat = next(mats)
             except StopIteration:
@@ -274,7 +527,8 @@ def run(*config_files):
     def consume(out_iter):
         collected = []
         succeeded = 0
-        for r in out_iter:
+        for r, elapsed in out_iter:
+            stats.record(r, elapsed)
             if _is_mesh_failure(r):
                 continue
             collected.append(r)
@@ -310,7 +564,7 @@ def run(*config_files):
         succeeded = 0
         in_flight = 0
         exhausted = False
-        pool = multiprocess.Pool(nthreads)
+        pool = _make_pool(nthreads)
 
         def submit_one():
             nonlocal in_flight, exhausted
@@ -344,6 +598,11 @@ def run(*config_files):
             while in_flight > 0 and succeeded < number:
                 ok, payload = done_q.get()
                 in_flight -= 1
+                if ok:
+                    payload, elapsed = payload
+                    stats.record(payload, elapsed)
+                else:
+                    stats.worker_errors += 1
                 if ok and not _is_mesh_failure(payload):
                     # success or EXEC_FAILED (EXEC_FAILED consumes a slot, dropped later)
                     collected.append(payload)
@@ -384,9 +643,11 @@ def run(*config_files):
         if nthreads == 1:
             collected = [_run_single_star(t) for t in tasks()]
         else:
-            with multiprocess.Pool(nthreads) as pool:
+            with _make_pool(nthreads) as pool:
                 collected = pool.map(_run_single_star, list(tasks()))
-        return [-1 if isinstance(r, _Failure) else r for r in collected]
+        for r, elapsed in collected:
+            stats.record(r, elapsed)
+        return [-1 if isinstance(r, _Failure) else r for r, _ in collected]
 
     if nthreads == 1:
         collected = consume(_run_single_star(t) for t in tasks())
@@ -428,10 +689,11 @@ def run_single(img, material_A, material_B, material_AB, config):
     # Filter
     if log:
         logger.info("Problem %s: Applying filters to image", uid)
+    refs = filter_refs(config, img.shape[0])
     for filter_spec in config.get("filtering", []):
         try:
             filter_func = get_object_from_module(filter_spec.get("type"))
-            img = filter_func(img, **filter_spec.get("params", {}))
+            img = filter_func(img, **filter_params(filter_func, filter_spec, refs))
         except _FATAL_FILTER_ERRORS as e:
             # Deterministic: bad params (TypeError) or an input the config fixes
             # for every draw. Redrawing fails identically, so abort rather than
@@ -452,7 +714,7 @@ def run_single(img, material_A, material_B, material_AB, config):
                     filter_spec.get("type"),
                     str(e),
                 )
-            return MESH_FAILED
+            return _Failure("mesh", "filter")
     if log:
         logger.info("Problem %s: Filtering complete", uid)
 
@@ -462,7 +724,6 @@ def run_single(img, material_A, material_B, material_AB, config):
         if log:
             logger.info("Problem %s: Generating mesh", uid)
 
-        refinement = config.get("generator", {}).get("params", {}).get("refinement", 0)
         try:
             mesh_function = get_object_from_module(config["mesh"]["type"])
             mesh_file = config["mesh_file"]
@@ -471,21 +732,20 @@ def run_single(img, material_A, material_B, material_AB, config):
                 mesh_file,
                 L=config["L"],
                 settings=config,
-                refinement=refinement,
                 **config["mesh"].get("params", {}),
             )
         except mesh.SculptError as e:
             if log:
                 logger.error("Problem %s: SCULPT failed: %s", uid, str(e))
-            return MESH_FAILED
+            return _Failure("mesh", "sculpt")
         except mesh.MeshQualityError as e:
             if log:
-                logger.error("Problem %s: QUALITY CHECK failed: %s", uid, str(e))
-            return MESH_FAILED
+                logger.error("Problem %s: MESH CHECK failed: %s", uid, str(e))
+            return _Failure("mesh", getattr(e, "reason", "quality"))
         except Exception as e:
             if log:
                 logger.error("Problem %s: mesh generation error: %s", uid, str(e))
-            return MESH_FAILED
+            return _Failure("mesh", "mesher-other")
         if log:
             logger.info("Problem %s: Mesh generation complete", uid)
 
@@ -515,7 +775,7 @@ def run_single(img, material_A, material_B, material_AB, config):
             # future improvement.
             if log:
                 logger.error("Problem %s: Error running executor: %s", uid, str(e))
-            return EXEC_FAILED
+            return _Failure("exec", "executor")
         if log:
             logger.info("Problem %s: Executor run complete", uid)
 
@@ -537,19 +797,18 @@ def run_single(img, material_A, material_B, material_AB, config):
                     config["output"]["grid_extractor"]["type"],
                     str(e),
                 )
-            return EXEC_FAILED
+            return _Failure("exec", "extractor-setup")
 
     if log:
         logger.info("Problem %s: Starting to write output files", uid)
 
-    # Material image at the mesh/output resolution N (the generated image is at
-    # N * 2**refinement when refining), so the grid projection lands on the N grid.
-    # Bool either way: the material field is documented as boolean and every
-    # refined run already forced it via the `> 0.5` below.
-    grid_img = (
-        mesh.downsample_vfrac(img, 2**refinement) > 0.5
-        if refinement
-        else np.asarray(img, dtype=bool)
+    # The extractor projects onto N_out (default N_mesh) and resamples the
+    # meshed image `img` to that grid itself.
+    extractor_params = dict(
+        config.get("output", {}).get("grid_extractor", {}).get("params", {})
+    )
+    extractor_params["N"] = output_resolution(
+        config, mesh_resolution(config, img.shape[0])
     )
 
     # Actually write the output
@@ -561,7 +820,7 @@ def run_single(img, material_A, material_B, material_AB, config):
         if extractor is not None:
             try:
                 result["grid"] = extractor(
-                    result["unstructured_mesh"], grid_img, config["L"]
+                    result["unstructured_mesh"], img, config["L"], **extractor_params
                 )
             except Exception as e:
                 if log:
@@ -571,10 +830,16 @@ def run_single(img, material_A, material_B, material_AB, config):
                         idx,
                         str(e),
                     )
-                return EXEC_FAILED
+                return _Failure("exec", "grid-extraction")
 
         if config.get("output", {}).get("add_density", False):
-            vf = np.sum(grid_img) / float(grid_img.size)
+            # Material-A fraction of the mesh actually solved, as exported;
+            # without a grid, fall back to the meshed image.
+            if extractor is not None:
+                material = result["grid"]["cell_fields"]["material"]["data"]
+            else:
+                material = np.asarray(img, dtype=bool)
+            vf = float(np.mean(material))
             rho = vf * material_A.get("density", 0) + (1 - vf) * material_B.get(
                 "density", 0
             )
@@ -608,7 +873,7 @@ def run_single(img, material_A, material_B, material_AB, config):
                     idx,
                     str(e),
                 )
-            return EXEC_FAILED
+            return _Failure("exec", "write-output")
 
         if log:
             logger.info(
@@ -624,35 +889,148 @@ def run_single(img, material_A, material_B, material_AB, config):
     return res
 
 
-def setup_generator(config_input):
+def filter_params(filter_func, filter_spec, refs):
+    """The filter's config params, plus each reference in `refs` (``n_gen``,
+    ``n_mesh``, per unreplicated cell) that the filter takes and the config
+    doesn't set.
+
+    ``n_gen`` is the reference for length fractions (`mean_filter`,
+    `defeature`), ``n_mesh`` for margins in mesh cells (`make_periodic`).
+    """
+    params = dict(filter_spec.get("params", {}))
+    try:
+        accepted = inspect.signature(filter_func).parameters
+    except (TypeError, ValueError):
+        accepted = {}
+    for name, value in refs.items():
+        if name in accepted and name not in params:
+            params[name] = value
+    return params
+
+
+def filter_refs(config, n_gen):
+    """References passed to the filters, per unreplicated (generated) cell of
+    `n_gen` pixels per side: ``{"n_gen": ..., "n_mesh": ...}``.
+
+    ``n_mesh`` is ``mesh.params.N`` (over the domain) divided by the
+    `make_orthogonal` copies per side, possibly fractional. Lengths and
+    margins then keep their size whether a filter runs before or after
+    `make_orthogonal`.
+    """
+    copies = orthogonal_copies(config)
+    n_mesh = mesh_resolution(config, copies * n_gen)
+    n_mesh_cell = n_mesh // copies if n_mesh % copies == 0 else n_mesh / copies
+    return {"n_gen": n_gen, "n_mesh": n_mesh_cell}
+
+
+def orthogonal_copies(config):
+    """Copies per side of the generated cell in the domain: 2 per
+    `make_orthogonal` in the config's `filtering`, else 1."""
+    n = sum(
+        str(f.get("type", "")).endswith("make_orthogonal")
+        for f in config.get("filtering", [])
+    )
+    return 2**n
+
+
+def mesh_resolution(config, n_gen):
+    """``N_mesh``: ``mesh.params.N``, or ``n_gen`` if unset."""
+    n = config.get("mesh", {}).get("params", {}).get("N")
+    return n_gen if n is None else int(n)
+
+
+def output_resolution(config, n_mesh):
+    """``N_out``: ``output.grid_extractor.params.N``, or ``n_mesh`` if unset."""
+    out = config.get("output") or {}
+    n = out.get("grid_extractor", {}).get("params", {}).get("N")
+    return n_mesh if n is None else int(n)
+
+
+# Warn when N_out < N_mesh / this: the nearest-centroid projection then skips
+# most mesh cells instead of averaging them.
+_ALIAS_RATIO = 2
+
+
+def check_resolutions(config, generator):
+    """Check ``dim``, ``L`` and the three resolutions at load time.
+
+    ``N_gen`` comes from the generator (``generator.params.N``, or the data for
+    e.g. FromNumpyGenerator) times the ``make_orthogonal`` copies per side:
+    the pixels per side of the meshed image. ``N_mesh`` comes from
+    ``mesh.params.N`` (default ``N_gen``), ``N_out`` from
+    ``output.grid_extractor.params.N`` (default ``N_mesh``). The copies fill
+    the same domain ``[0, L]``: the generator parameters keep referring to the
+    unreplicated cell, while ``L``, ``N_mesh`` and ``N_out`` refer to the
+    domain.
+
+    Raises:
+        ValueError: bad ``dim``/``L``/``N``, a generator of another dimension,
+            or ``N_gen < N_mesh``.
+
+    Returns:
+        tuple: ``(n_gen, n_mesh, n_out)`` over the domain (``n_gen`` includes
+        the ``make_orthogonal`` copies).
+    """
+    dim = config.get("dim")
+    if dim not in (2, 3):
+        raise ValueError(f"config `dim` must be 2 or 3, got {dim!r}")
+    L = config.get("L")
+    if isinstance(L, bool) or not isinstance(L, (int, float)) or L <= 0:
+        raise ValueError(
+            f"config `L` must be a positive number (square/cubic cell), got {L!r}"
+        )
+    shape = list(getattr(generator, "N", None) or [])
+    if len(shape) != dim:
+        raise ValueError(
+            f"generator makes {len(shape)}D structures {shape}, config `dim` is {dim}"
+        )
+    n_gen = int(shape[0]) * orthogonal_copies(config)
+    n_mesh = mesh_resolution(config, n_gen)
+    n_out = output_resolution(config, n_mesh)
+    for name, n in (
+        ("mesh.params.N", n_mesh),
+        ("output.grid_extractor.params.N", n_out),
+    ):
+        if n < 1:
+            raise ValueError(f"{name} must be a positive integer, got {n}")
+    if n_gen < n_mesh:
+        raise ValueError(
+            f"image N={n_gen} (generator N times make_orthogonal copies) is below "
+            f"mesh N={n_mesh}: the mesh cannot be finer than the image"
+        )
+    if n_out * _ALIAS_RATIO < n_mesh:
+        msg = (
+            f"output N={n_out} is far below mesh N={n_mesh}: the nearest-centroid "
+            "projection point-samples the mesh and will alias instead of averaging"
+        )
+        logger.warning(msg)
+    return n_gen, n_mesh, n_out
+
+
+def setup_generator(config_input, dim=None):
     """Set up a generator based on input specifications.
 
     Args:
-        config_input (dict): Input specifications for the generator.
+        config_input (dict): Input specifications for the generator. A scalar
+            ``params.N`` is the size on every axis.
+        dim (int): Structure dimension (the config's top-level ``dim``);
+            needed with a scalar ``N``.
 
     Returns:
         object: An instance of the generator.
     """
     gen_cls = get_object_from_module(config_input.get("type"))
     params = dict(config_input.get("params", {}))
-    # `refinement` (default 0) is a generator-config knob, not a constructor arg.
-    # When > 0 the generator must output the FINE image at N * 2**refinement so the
-    # mesher can coarsen it back to N as fractional volume fractions (-ims).
-    refinement = params.pop("refinement", 0)
-    base_N = params.get("N")
-    if refinement and base_N is None:
-        # The mesher would still coarsen by 2**refinement, silently shrinking a
-        # structure the generator did not upscale (e.g. FromNumpyGenerator).
-        raise ValueError(
-            "generator `refinement` requires an `N` parameter to upscale; "
-            f"{config_input.get('type')} has none"
-        )
-    if refinement:
-        params["N"] = [int(n * 2**refinement) for n in base_N]
-    gen = gen_cls(**params)
-    gen.refinement = refinement
-    gen.base_N = base_N
-    return gen
+    n = params.get("N")
+    if n is not None:
+        if not isinstance(n, int) or isinstance(n, bool):
+            raise ValueError(
+                f"generator `N` must be an integer (square/cubic cell), got {n!r}"
+            )
+        if dim is None:
+            raise ValueError("a scalar generator `N` needs the config's `dim`")
+        params["N"] = [n] * dim
+    return gen_cls(**params)
 
 
 def setup_material(config_input):

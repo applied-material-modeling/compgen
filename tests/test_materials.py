@@ -24,11 +24,21 @@
 
 """Tests for fixed and random material property generator behavior."""
 
+import math
 import random
 
 import pytest
 
-from compgen.materials import FixedMaterialGenerator, RandomMaterialGenerator
+from compgen.materials import (
+    ContrastMaterialGenerator,
+    FilteredMaterialGenerator,
+    FixedMaterialGenerator,
+    RandomMaterialGenerator,
+    bulk_shear_to_engineering,
+    lame_to_engineering,
+    resolve_elastic_constants,
+    sample_contrast_pair,
+)
 
 
 def test_fixed_material_generator_returns_same_values_each_time():
@@ -202,3 +212,263 @@ def test_random_material_generator_rejects_non_sequence_spec():
     """Test that a bare scalar is not accepted as a property specification."""
     with pytest.raises(ValueError, match="conductivity.*list of two numbers or a dict"):
         RandomMaterialGenerator(conductivity=12.5)
+
+
+def test_lame_to_engineering_round_trip():
+    """Lame parameters computed from E/nu convert back to the same E/nu."""
+    E, nu = 100000.0, 0.3
+    lam = E * nu / ((1 + nu) * (1 - 2 * nu))
+    mu = E / (2 * (1 + nu))
+    E2, nu2 = lame_to_engineering(lam, mu)
+    assert E2 == pytest.approx(E)
+    assert nu2 == pytest.approx(nu)
+
+
+def test_lame_to_engineering_rejects_unphysical():
+    """Non-positive shear or bulk modulus is rejected."""
+    with pytest.raises(ValueError, match="positive shear and bulk"):
+        lame_to_engineering(1.0, 0.0)
+    with pytest.raises(ValueError, match="positive shear and bulk"):
+        lame_to_engineering(-2.0, 1.0)
+
+
+def test_resolve_elastic_constants():
+    """Lame props gain E/nu; other props are returned untouched."""
+    props = {"lame_lambda": 57692.3, "lame_mu": 38461.5, "density": 2.7}
+    resolved = resolve_elastic_constants(props)
+    assert resolved["youngs_modulus"] == pytest.approx(100000.0, rel=1e-5)
+    assert resolved["poissons_ratio"] == pytest.approx(0.3, rel=1e-5)
+    assert resolved["lame_lambda"] == props["lame_lambda"]
+    assert "youngs_modulus" not in props  # input not mutated
+
+    eng = {"youngs_modulus": 1.0, "poissons_ratio": 0.2}
+    assert resolve_elastic_constants(eng) is eng
+    thermal = {"conductivity": 1.0}
+    assert resolve_elastic_constants(thermal) is thermal
+
+
+@pytest.mark.parametrize("cls", [FixedMaterialGenerator, RandomMaterialGenerator])
+def test_generators_reject_mixed_elastic_constants(cls):
+    """E/nu and Lame parameters are mutually exclusive, and Lame needs both entries."""
+    with pytest.raises(ValueError, match="only one"):
+        cls(youngs_modulus=[1.0, 2.0], lame_mu=[1.0, 2.0])
+    with pytest.raises(ValueError, match="missing lame_mu"):
+        cls(lame_lambda=[1.0, 2.0])
+
+
+def test_random_generator_samples_lame():
+    """Lame parameters are sampled like any other property."""
+    props = RandomMaterialGenerator(lame_lambda=[1.0, 2.0], lame_mu=[3.0, 4.0]).next()
+    assert 1.0 <= props["lame_lambda"] <= 2.0
+    assert 3.0 <= props["lame_mu"] <= 4.0
+
+
+@pytest.mark.parametrize("alpha", [0.0, 0.5, 1.0])
+def test_sample_contrast_pair_in_bounds(alpha):
+    """Both values stay in the interval and contrasts span both signs."""
+    random.seed(1)
+    pairs = [sample_contrast_pair(1.0, 1.0e4, alpha) for _ in range(2000)]
+    assert all(1.0 <= a <= 1.0e4 and 1.0 <= b <= 1.0e4 for a, b in pairs)
+    assert any(a > b for a, b in pairs) and any(a < b for a, b in pairs)
+
+
+def test_sample_contrast_pair_alpha_zero_log_uniform_contrast():
+    """With alpha = 0 the log-contrast is uniform on [-L, L]."""
+    random.seed(2)
+    L = math.log(1.0e4)
+    c = [
+        math.log(a / b)
+        for a, b in (sample_contrast_pair(1.0, 1.0e4, 0.0) for _ in range(20000))
+    ]
+    # Uniform on [-L, L]: mean 0, mean |c| = L/2.
+    assert abs(sum(c) / len(c)) < 0.05 * L
+    assert sum(abs(x) for x in c) / len(c) == pytest.approx(L / 2, rel=0.03)
+
+
+def test_sample_contrast_pair_degenerate_interval():
+    """A zero-width interval returns the bound for both phases."""
+    assert sample_contrast_pair(5.0, 5.0) == (5.0, 5.0)
+
+
+def test_contrast_generator_pairs():
+    """Contrast, random and fixed per-phase properties all land in the right phase."""
+    random.seed(3)
+    gen = ContrastMaterialGenerator(
+        contrast={"youngs_modulus": {"interval": [1.0e3, 1.0e6], "alpha": 0.0}},
+        A={"poissons_ratio": [0.2, 0.4]},
+        B={"poissons_ratio": 0.3, "density": 2.0},
+    )
+    a, b = next(gen)
+    assert set(a) == {"youngs_modulus", "poissons_ratio"}
+    assert set(b) == {"youngs_modulus", "poissons_ratio", "density"}
+    assert 1.0e3 <= a["youngs_modulus"] <= 1.0e6
+    assert 1.0e3 <= b["youngs_modulus"] <= 1.0e6
+    assert 0.2 <= a["poissons_ratio"] <= 0.4
+    assert b["poissons_ratio"] == 0.3 and b["density"] == 2.0
+
+
+def test_contrast_generator_validation():
+    """Bad specifications are rejected at construction."""
+    with pytest.raises(ValueError, match="strictly positive"):
+        ContrastMaterialGenerator(contrast={"k": [0.0, 1.0]})
+    with pytest.raises(ValueError, match="alpha"):
+        ContrastMaterialGenerator(contrast={"k": {"interval": [1.0, 2.0], "alpha": -1}})
+    with pytest.raises(ValueError, match="Unknown key"):
+        ContrastMaterialGenerator(contrast={"k": {"interval": [1.0, 2.0], "beta": 1}})
+    with pytest.raises(ValueError, match="both as a contrast"):
+        ContrastMaterialGenerator(contrast={"k": [1.0, 2.0]}, A={"k": 1.0})
+    with pytest.raises(ValueError, match="only one"):
+        ContrastMaterialGenerator(
+            contrast={"youngs_modulus": [1.0, 2.0]},
+            B={"lame_mu": 1.0, "lame_lambda": 1.0},
+        )
+
+
+def test_sample_contrast_pair_max_contrast_log_uniform():
+    """With alpha = 0 and max_contrast, |log contrast| is uniform on [0, log(max)]."""
+    random.seed(4)
+    M = math.log(1.0e3)
+    pairs = [sample_contrast_pair(1.0e-3, 5.0e5, 0.0, 1.0e3) for _ in range(20000)]
+    c = [abs(math.log(a / b)) for a, b in pairs]
+    assert max(c) <= M * (1 + 1e-12)
+    assert sum(c) / len(c) == pytest.approx(M / 2, rel=0.03)
+    assert all(1.0e-3 <= v <= 5.0e5 for pair in pairs for v in pair)
+
+
+def test_sample_contrast_pair_max_contrast_narrowed():
+    """A max_contrast the interval can't reach narrows to high / low."""
+    random.seed(5)
+    pairs = [sample_contrast_pair(0.5, 23.0, 0.0, 1.0e3) for _ in range(5000)]
+    assert all(0.5 <= v <= 23.0 for pair in pairs for v in pair)
+    c = [abs(math.log(a / b)) for a, b in pairs]
+    assert max(c) <= math.log(46.0) * (1 + 1e-12)
+    assert sum(c) / len(c) == pytest.approx(math.log(46.0) / 2, rel=0.05)
+
+
+def test_contrast_generator_rejects_bad_max_contrast():
+    """max_contrast must be a number >= 1."""
+    with pytest.raises(ValueError, match="max_contrast"):
+        ContrastMaterialGenerator(
+            contrast={"k": {"interval": [1.0, 2.0], "max_contrast": 0.5}}
+        )
+
+
+def test_bulk_shear_to_engineering_round_trip():
+    """Bulk/shear moduli computed from E/nu convert back to the same E/nu."""
+    E, nu = 100000.0, 0.3
+    K = E / (3 * (1 - 2 * nu))
+    G = E / (2 * (1 + nu))
+    E2, nu2 = bulk_shear_to_engineering(K, G)
+    assert E2 == pytest.approx(E)
+    assert nu2 == pytest.approx(nu)
+
+
+def test_bulk_shear_to_engineering_rejects_unphysical():
+    """Non-positive bulk or shear modulus is rejected."""
+    with pytest.raises(ValueError, match="must be positive"):
+        bulk_shear_to_engineering(0.0, 1.0)
+    with pytest.raises(ValueError, match="must be positive"):
+        bulk_shear_to_engineering(1.0, -1.0)
+
+
+def test_resolve_elastic_constants_bulk_shear():
+    """Bulk/shear props gain E/nu and keep the given entries."""
+    props = {"bulk_modulus": 83333.3333, "shear_modulus": 38461.5385}
+    resolved = resolve_elastic_constants(props)
+    assert resolved["youngs_modulus"] == pytest.approx(100000.0, rel=1e-6)
+    assert resolved["poissons_ratio"] == pytest.approx(0.3, rel=1e-6)
+    assert resolved["bulk_modulus"] == props["bulk_modulus"]
+
+
+@pytest.mark.parametrize(
+    "props,match",
+    [
+        (
+            {"bulk_modulus": 1.0, "shear_modulus": 1.0, "youngs_modulus": 1.0},
+            "only one",
+        ),
+        ({"bulk_modulus": 1.0, "shear_modulus": 1.0, "lame_mu": 1.0}, "only one"),
+        ({"bulk_modulus": 1.0}, "missing shear_modulus"),
+    ],
+)
+def test_generators_reject_bad_bulk_shear(props, match):
+    """Bulk/shear is exclusive with the other pairs and must be complete."""
+    with pytest.raises(ValueError, match=match):
+        FixedMaterialGenerator(**props)
+    with pytest.raises(ValueError, match=match):
+        RandomMaterialGenerator(**{k: [v, v] for k, v in props.items()})
+
+
+_KG_CONTRAST = {
+    "type": "materials.ContrastMaterialGenerator",
+    "params": {
+        "contrast": {
+            "shear_modulus": {
+                "interval": [1.0e-3, 5.0e5],
+                "alpha": 0.0,
+                "max_contrast": 1.0e3,
+            },
+            "bulk_modulus": {
+                "interval": [10.0, 3.0e5],
+                "alpha": 0.0,
+                "max_contrast": 1.0e3,
+            },
+        }
+    },
+}
+
+
+def test_filtered_generator_bounds_poissons_ratio_of_pairs():
+    """Pairs sampled as bulk/shear moduli are redrawn until both phases have nu <= 0.45."""
+    random.seed(7)
+    gen = FilteredMaterialGenerator(
+        generator=_KG_CONTRAST, bounds={"poissons_ratio": [None, 0.45]}
+    )
+    for _ in range(200):
+        a, b = next(gen)
+        for p in (a, b):
+            nu = bulk_shear_to_engineering(p["bulk_modulus"], p["shear_modulus"])[1]
+            assert nu <= 0.45
+    # The unfiltered distribution violates the bound often, so some draws were rejected
+    assert gen.accepted == 200 and gen.attempts > gen.accepted
+
+
+def test_filtered_generator_single_dicts_and_two_sided_bounds():
+    """Single-phase generators are filtered too, with both ends of the bound applied."""
+    random.seed(8)
+    gen = FilteredMaterialGenerator(
+        generator={
+            "type": "materials.RandomMaterialGenerator",
+            "params": {"youngs_modulus": [1.0, 10.0], "poissons_ratio": [-0.5, 0.5]},
+        },
+        bounds={"poissons_ratio": [0.0, 0.3], "youngs_modulus": [2.0, None]},
+    )
+    for _ in range(100):
+        p = next(gen)
+        assert 0.0 <= p["poissons_ratio"] <= 0.3 and p["youngs_modulus"] >= 2.0
+
+
+def test_filtered_generator_validation_and_give_up():
+    """Bad specifications are rejected, and impossible bounds fail after max_attempts."""
+    fixed = {
+        "type": "materials.FixedMaterialGenerator",
+        "params": {"youngs_modulus": 1.0, "poissons_ratio": 0.49},
+    }
+    with pytest.raises(ValueError, match="generator"):
+        FilteredMaterialGenerator(bounds={"poissons_ratio": [None, 0.45]})
+    with pytest.raises(ValueError, match="at least one bound"):
+        FilteredMaterialGenerator(generator=fixed)
+    with pytest.raises(ValueError, match=r"\[min, max\]"):
+        FilteredMaterialGenerator(generator=fixed, bounds={"poissons_ratio": 0.45})
+    with pytest.raises(ValueError, match="min > max"):
+        FilteredMaterialGenerator(
+            generator=fixed, bounds={"poissons_ratio": [0.4, 0.3]}
+        )
+    gen = FilteredMaterialGenerator(
+        generator=fixed, bounds={"poissons_ratio": [None, 0.45]}, max_attempts=5
+    )
+    with pytest.raises(RuntimeError, match="after 5 draws"):
+        next(gen)
+    gen = FilteredMaterialGenerator(generator=fixed, bounds={"density": [0.0, 1.0]})
+    with pytest.raises(KeyError, match="density"):
+        next(gen)
