@@ -32,6 +32,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # The reference files in tests/reference are large: cache them to save LFS
+      # bandwidth. The other jobs do not need them.
+      - name: List LFS files
+        run: git lfs ls-files --long | cut -d " " -f 1 | sort > .lfs-ids
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+      - name: Fetch LFS files
+        run: git lfs pull
       - name: Install dependencies
         run: |
           # Install the CPU-only torch wheel first so the torch dependency is
