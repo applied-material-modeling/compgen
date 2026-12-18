@@ -46,8 +46,6 @@
   [bm]
     type = BreakMeshByBlockGenerator
     input = names
-    # Default in newer MOOSE; older versions name the interface 'interface' without it
-    split_interface = true
   []
 
   [sidesets]

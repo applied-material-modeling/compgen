@@ -22,7 +22,7 @@
     },
     "executor": {
         "type": "moose.execute_moose_simulations",
-        "physics": "3d/thermal_conductivity"
+        "physics": "3d/thermal_conductivity_with_interface"
     },
     "material_A": {
         "type": "materials.FixedMaterialGenerator",

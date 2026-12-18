@@ -24,7 +24,7 @@ jobs:
           # moose-dev does not ship pip, so add it explicitly; otherwise
           # `python -m pip` in the moose env fails with "No module named pip"
           # and a stray pip on PATH would install into the wrong interpreter.
-          create-args: moose-dev=2026.02.20=mpich pip
+          create-args: moose-dev=2026.11.09=mpich pip
         continue-on-error: false
 
       - name: Install dependencies
@@ -35,7 +35,11 @@ jobs:
 
       - name: Checkout MOOSE
         shell: bash -el {0}
-        run: git clone https://github.com/reverendbedford/moose.git --branch off_diagonal_off
+        # Head of compgen_update, pinned so that pushes to the branch cannot break CI.
+        # Update it together with the moose-dev version above.
+        run: |
+          git clone https://github.com/applied-material-modeling/moose.git --branch compgen_update
+          git -C moose checkout e291418705543a2fcf995133556ae8c7755d539e
 
       - name: Compile framework
         shell: bash -el {0}
