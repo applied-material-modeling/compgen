@@ -528,6 +528,20 @@ def build_moose_command(settings, args, slot=None):
     return launch + wrapper + cmd, env
 
 
+def _select_load_cases(load_cases, ntotal, physics):
+    """Indices of the load cases to run: all ``ntotal``, or the validated ``load_cases``."""
+    if load_cases is None:
+        return list(range(ntotal))
+    targets = [int(t) for t in load_cases]
+    bad = [t for t in targets if not 0 <= t < ntotal]
+    if bad or not targets or len(set(targets)) != len(targets):
+        raise ValueError(
+            f"load_cases must be distinct indices in [0, {ntotal}) for physics "
+            f"'{physics}', got {list(load_cases)}."
+        )
+    return targets
+
+
 def execute_moose_simulations(  # pylint: disable=too-many-locals
     physics,
     mesh,
@@ -535,6 +549,7 @@ def execute_moose_simulations(  # pylint: disable=too-many-locals
     settings=None,
     output_name="output",
     problem_id=None,
+    load_cases=None,
 ):
     """
     Execute the MOOSE simulations for a given physics template and mesh.
@@ -549,6 +564,9 @@ def execute_moose_simulations(  # pylint: disable=too-many-locals
         output_name (str): Base name for output files
         problem_id (str): Problem UUID, used only to tag per-load-case log messages
             so failures/timeouts are greppable by problem.
+        load_cases (list[int]): Indices of the load cases to run, in the physics' load
+            ordering. Default (None) runs every load case. Results keep their original
+            indices, so a subset writes the same file suffixes as a full run.
     """
     if settings is None:
         settings = {}
@@ -590,7 +608,9 @@ def execute_moose_simulations(  # pylint: disable=too-many-locals
         timeout_min = settings.get("moose", {}).get("timeout")
         timeout_s = timeout_min * 60 if timeout_min and timeout_min > 0 else None
 
-        for target in range(N):
+        targets = _select_load_cases(load_cases, N, physics)
+
+        for target in targets:
             if sub_type == "dictlist":
                 target_subs = [f"{key}={sub_dict[key][target]}" for key in sub_dict]
             elif sub_type == "iterative":
@@ -666,7 +686,7 @@ def execute_moose_simulations(  # pylint: disable=too-many-locals
 
     if not outputs:
         raise RuntimeError(
-            f"All {N} load cases failed to converge for physics '{physics}'."
+            f"All {len(targets)} load cases failed to converge for physics '{physics}'."
         )
 
     return outputs
