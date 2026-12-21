@@ -30,6 +30,10 @@ if __name__ == "__main__":
         or re.fullmatch(r"case_al_only_dtmax_\d+p\d+", which_case) is not None
         or re.fullmatch(r"case1_al_and_sic_dtmax_\d+p\d+", which_case) is not None
         or re.fullmatch(r"case1_sic_only_dtmax_\d+p\d+", which_case) is not None
+        or re.fullmatch(r"case1_al_and_sic_full(?:_picard)?_dtmax_\d+p\d+", which_case)
+        is not None
+        or re.fullmatch(r"case\d+_dtmax_0p003", which_case) is not None
+        or re.fullmatch(r"case3_picard_dtmax_0p003", which_case) is not None
     )
     if not valid_case:
         raise ValueError(

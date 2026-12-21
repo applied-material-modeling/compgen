@@ -45,6 +45,10 @@ CASES = (
         "case_al_only_dtmax_0p000125",
         "case1_sic_only_dtmax_0p000125",
         "case1_al_and_sic_dtmax_0p000125",
+        "case1_al_and_sic_full_dtmax_0p001",
+        "case1_al_and_sic_full_dtmax_0p003",
+        "case1_al_and_sic_full_picard_dtmax_0p001",
+        "case1_al_and_sic_full_picard_dtmax_0p003",
     )
 )
 CASES_TO_PLOT = CASES
