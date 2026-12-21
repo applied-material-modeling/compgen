@@ -23,6 +23,7 @@
             "inclusion_material": "B",
             "remove_edge_ellipses": true,
             "remove_overlapping_ellipses": true,
+            "edge_buffer": 8.0,
             "ellipse_buffer": 4.0,
             "random_seed": 0,
             "prefracture_length_fraction": 0.4,

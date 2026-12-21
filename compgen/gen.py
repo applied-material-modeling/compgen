@@ -381,6 +381,8 @@ class EllipseGenerator(GenerativeStructureGenerator):
         remove_edge_ellipses (bool): Do not add ellipses touching the edge.
         remove_overlapping_ellipses (bool): Do not add ellipses overlapping an
             already added ellipse.
+        edge_buffer (float): Minimum pixel-space clearance between each
+            inclusion and the outer domain boundary.
         ellipse_buffer (float): Minimum pixel-space clearance around each
             accepted ellipse and the protected pre-fracture corridor.
         prefracture_length_fraction (float): Fraction of the width occupied by
@@ -406,6 +408,7 @@ class EllipseGenerator(GenerativeStructureGenerator):
         aspect_ratio=1.0,
         remove_edge_ellipses=True,
         remove_overlapping_ellipses=False,
+        edge_buffer=0.0,
         ellipse_buffer=0.0,
         prefracture_length_fraction=0.0,
         prefracture_y_fraction=0.5,
@@ -430,6 +433,9 @@ class EllipseGenerator(GenerativeStructureGenerator):
         self.aspect_ratio = aspect_ratio
         self.remove_edge_ellipses = remove_edge_ellipses
         self.remove_overlapping_ellipses = remove_overlapping_ellipses
+        if edge_buffer < 0:
+            raise ValueError("edge_buffer must be non-negative.")
+        self.edge_buffer = edge_buffer
         if ellipse_buffer < 0:
             raise ValueError("ellipse_buffer must be non-negative.")
         self.ellipse_buffer = ellipse_buffer
@@ -513,9 +519,12 @@ class EllipseGenerator(GenerativeStructureGenerator):
             ):
                 continue
 
+            edge_clearance = self.edge_buffer if self.remove_edge_ellipses else 0.0
+            if half_x + edge_clearance >= self.nx / 2 or half_y + edge_clearance >= self.ny / 2:
+                continue
             if self.remove_edge_ellipses:
-                x_center = self.rng.uniform(half_x, self.nx - half_x)
-                y_center = self.rng.uniform(half_y, self.ny - half_y)
+                x_center = self.rng.uniform(half_x + edge_clearance, self.nx - half_x - edge_clearance)
+                y_center = self.rng.uniform(half_y + edge_clearance, self.ny - half_y - edge_clearance)
             else:
                 x_center = self.rng.uniform(0.0, self.nx)
                 y_center = self.rng.uniform(0.0, self.ny)
@@ -534,6 +543,16 @@ class EllipseGenerator(GenerativeStructureGenerator):
             )
             candidate = np.zeros_like(img)
             candidate[x0:x1, y0:y1] = ellipse
+
+            if self.remove_edge_ellipses and self.edge_buffer > 0:
+                edge_pixels = int(np.ceil(self.edge_buffer))
+                if (
+                    np.any(candidate[:edge_pixels, :])
+                    or np.any(candidate[-edge_pixels:, :])
+                    or np.any(candidate[:, :edge_pixels])
+                    or np.any(candidate[:, -edge_pixels:])
+                ):
+                    continue
 
             if self.remove_overlapping_ellipses:
                 occupied = binary_dilation(img, structure=footprint) if self.ellipse_buffer else img

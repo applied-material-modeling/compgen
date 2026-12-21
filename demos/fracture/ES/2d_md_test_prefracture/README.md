@@ -6,7 +6,9 @@ Run from this directory with the `moose_genesis` environment active.
 
 Change `config_template.json`. Shared settings include the 256 x 256 grid,
 phase-field length, and stopping criterion; the current defaults are
-`l = 0.015` and `stop_fraction = 0.6`.
+`l = 0.015` and `stop_fraction = 0.6`. Inclusion placement uses an
+`edge_buffer` of 8 pixels, so accepted inclusions remain at least that far from
+the outer model boundary. Regenerate configs after changing this setting.
 
 ## 2. Regenerate configs
 

@@ -112,6 +112,31 @@ def test_ellipse_buffer_rejects_negative_values():
         EllipseGenerator(N=[16, 16], vf=0.2, min_size=2, max_size=4, ellipse_buffer=-1)
 
 
+def test_edge_buffer_keeps_inclusions_away_from_domain_boundary():
+    edge_buffer = 8
+    generator = EllipseGenerator(
+        N=[96, 96],
+        vf=0.2,
+        min_size=5,
+        max_size=10,
+        remove_edge_ellipses=True,
+        edge_buffer=edge_buffer,
+        random_seed=7,
+    )
+
+    structure = generator.sample()
+    inclusion = structure
+    assert not np.any(inclusion[:edge_buffer, :])
+    assert not np.any(inclusion[-edge_buffer:, :])
+    assert not np.any(inclusion[:, :edge_buffer])
+    assert not np.any(inclusion[:, -edge_buffer:])
+
+
+def test_edge_buffer_rejects_negative_values():
+    with pytest.raises(ValueError, match="edge_buffer"):
+        EllipseGenerator(N=[16, 16], vf=0.2, min_size=2, max_size=4, edge_buffer=-1)
+
+
 def test_prefracture_injector_writes_configured_segment(tmp_path):
     fracture_file = tmp_path / "fracture.i"
     fracture_file.write_text(
