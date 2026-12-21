@@ -528,6 +528,20 @@ def build_moose_command(settings, args, slot=None):
     return launch + wrapper + cmd, env
 
 
+def _select_load_cases(load_cases, ntotal, physics):
+    """Indices of the load cases to run: all ``ntotal``, or the validated ``load_cases``."""
+    if load_cases is None:
+        return list(range(ntotal))
+    targets = [int(t) for t in load_cases]
+    bad = [t for t in targets if not 0 <= t < ntotal]
+    if bad or not targets or len(set(targets)) != len(targets):
+        raise ValueError(
+            f"load_cases must be distinct indices in [0, {ntotal}) for physics "
+            f"'{physics}', got {list(load_cases)}."
+        )
+    return targets
+
+
 def execute_moose_simulations(  # pylint: disable=too-many-locals
     physics,
     mesh,
@@ -594,16 +608,7 @@ def execute_moose_simulations(  # pylint: disable=too-many-locals
         timeout_min = settings.get("moose", {}).get("timeout")
         timeout_s = timeout_min * 60 if timeout_min and timeout_min > 0 else None
 
-        if load_cases is None:
-            targets = list(range(N))
-        else:
-            targets = [int(t) for t in load_cases]
-            bad = [t for t in targets if not 0 <= t < N]
-            if bad or not targets or len(set(targets)) != len(targets):
-                raise ValueError(
-                    f"load_cases must be distinct indices in [0, {N}) for physics "
-                    f"'{physics}', got {list(load_cases)}."
-                )
+        targets = _select_load_cases(load_cases, N, physics)
 
         for target in targets:
             if sub_type == "dictlist":
