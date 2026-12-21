@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 
 
-DEMO_DIR = Path(__file__).resolve().parent
+DEMO_DIR = Path(__file__).resolve().parent.parent
 SOURCE_PATH = DEMO_DIR / "configs" / "config_case_al_only.json"
 CONFIG_DIR = DEMO_DIR / "configs"
 PSIC_VALUES = (90, 120, 150, 200, 500, 1000, 2000, 15000)

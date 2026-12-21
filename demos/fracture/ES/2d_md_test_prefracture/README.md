@@ -11,7 +11,7 @@ phase-field length, and stopping criterion; the current defaults are
 ## 2. Regenerate configs
 
 ```bash
-python generate_configs.py
+python configs/generate_configs.py
 ```
 
 This regenerates cases 0–10 plus the single-material comparison cases, including
@@ -39,10 +39,26 @@ case_al_only_dtmax_0p001          # non-Picard, dtmax = 0.001
 Each case has separate output, temporary, and log directories. These configs
 are prepared only; this workflow does not start the simulations.
 
+The full-geometry Al/SiC solver comparison is generated separately:
+
+```bash
+python configs/generate_full_geometry_solver_comparison.py
+```
+
+This creates two prepared cases using case 1's distributed SiC inclusion
+geometry (not the single-circle geometry):
+
+```text
+case1_al_and_sic_full_dtmax_0p001          # non-Picard, dtmax = 0.001
+case1_al_and_sic_full_picard_dtmax_0p003   # Picard, dtmax = 0.003
+```
+
+Run either case later with `./run_fracture_predefined_local.sh <case-name>`.
+
 The aluminum-only `psic` sweep is generated separately:
 
 ```bash
-python generate_psic_configs.py
+python configs/generate_psic_configs.py
 ```
 
 This writes `config_case_al_only_psic_90.json`,
@@ -56,11 +72,33 @@ simulation output, temporary, and log directories.
 The aluminum-only `dtmax` sweep is generated separately:
 
 ```bash
-python generate_dtmax_configs.py
+python configs/generate_dtmax_configs.py
 ```
 
 This writes cases for `dtmax = 0.0005`, `0.001`, and `0.002`, each with
 separate simulation output, temporary, and log directories.
+
+The selected non-Picard Al + SiC cases are prepared separately from the baseline
+case configs:
+
+```bash
+python configs/generate_dtmax_case_configs.py
+```
+
+This writes `case3_dtmax_0p003`, `case5_dtmax_0p003`,
+`case7_dtmax_0p003`, `case9_dtmax_0p003`, and
+`case10_dtmax_0p003`. Each uses the non-Picard
+`2d/fracture_prefracture` physics, `dtmax = 0.003`, and separate output,
+temporary, and log directories.
+
+The Picard comparison for case 3 is prepared separately:
+
+```bash
+python configs/generate_picard_case3_config.py
+```
+
+This writes `case3_picard_dtmax_0p003`, using `2d/fracture_picard` and
+`dtmax = 0.003`, with separate output, temporary, and log directories.
 
 The three requested runs at `dtmax = 0.000125` are also generated:
 

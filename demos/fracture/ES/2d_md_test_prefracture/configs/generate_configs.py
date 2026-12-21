@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 
-DEMO_DIR = Path(__file__).resolve().parent
+DEMO_DIR = Path(__file__).resolve().parent.parent
 INFO_DIR = DEMO_DIR / "info"
 CSV_PATH = INFO_DIR / "energy_summary.csv"
 BASELINE_PATH = DEMO_DIR / "config_template.json"
