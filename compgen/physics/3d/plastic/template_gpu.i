@@ -77,12 +77,6 @@ eq_strain_max = 0.02 # Should cause termination
   []
 []
 
-[Problem]
-  # Give GAMG the 6 rigid body modes of the displacements as the near nullspace of the
-  # displacement split, along with block size 3
-  rigid_body_near_null_space_displacements = 'disp_x disp_y disp_z'
-[]
-
 [BCs]
   [Periodic]
     [x]
@@ -536,34 +530,40 @@ eq_strain_max = 0.02 # Should cause termination
 
 [Preconditioning]
   # The macro-gradient scalar variable couples to every displacement DOF. Split it off with a
-  # Schur complement (only a few unknowns). The displacement block is solved accurately (FGMRES
-  # to rtol 1e-4) so that the Schur complement action is nearly exact and the outer FGMRES needs
-  # only a few iterations; one GAMG cycle per outer iteration took ~100x more outer iterations
-  # and was slower overall. PETSc's GAMG preconditions the inner solve (BoomerAMG on the extracted
-  # displacement block was unreliable on the GPU and diverged under CG). GAMG gets the rigid
-  # body modes and the block size from [Problem]/rigid_body_near_null_space_displacements.
-  # Aggressive coarsening is off because it coarsens far too fast for elasticity with a large
-  # stiffness contrast. The inner Krylov method is FGMRES rather than the CG of the small
-  # strain templates because the large kinematics F-bar tangent is not symmetric. The rigid body
-  # modes are evaluated in the reference configuration.
+  # Schur complement (only a few unknowns). The displacement block is solved loosely with FGMRES
+  # to rtol 1e-2, preconditioned by hypre BoomerAMG, and the outer FGMRES stops at rtol 1e-5
+  # (inexact Newton); tighter tolerances (1e-4 inner, 1e-8 outer) gave the same Newton path at
+  # about 3x the cost per plastic Newton iteration. Every level has an absolute tolerance and an
+  # iteration cap: in the elastic range the displacement and macro-gradient blocks decouple
+  # (both phases share E and nu), so the displacement right hand side is round-off and a pure
+  # relative tolerance never converges. GAMG (agg, Chebyshev/Jacobi) converges very slowly on
+  # the plastic tangent. The rigid body near nullspace that GAMG used
+  # ([Problem]/rigid_body_near_null_space_displacements) is dropped: BoomerAMG ignores it unless
+  # nodal coarsening with GM/LN interpolation is enabled. Keep the default (PMIS) coarsening; a
+  # run with -pc_hypre_boomeramg_coarsen_type HMIS hung in setup on the GPU (HMIS has no device
+  # path in hypre). Unsplit BoomerAMG on the whole system also hangs in setup because of the
+  # dense hvar rows. Use aijkokkos, not -nl0_mat_type hypre, which hangs in the Kokkos Jacobian
+  # assembly.
+  # The inner Krylov method is FGMRES because the large kinematics F-bar tangent is not
+  # symmetric.
   [FSP]
     type = FSP
     topsplit = 'u_hvar'
     [u_hvar]
       splitting = 'u hvar'
       splitting_type = schur
-      petsc_options_iname = '-pc_fieldsplit_schur_fact_type -pc_fieldsplit_schur_precondition -ksp_type -ksp_gmres_modifiedgramschmidt -ksp_gmres_restart -ksp_rtol -ksp_max_it'
-      petsc_options_value = 'full selfp fgmres 1 100 1e-10 500'
+      petsc_options_iname = '-pc_fieldsplit_schur_fact_type -pc_fieldsplit_schur_precondition -ksp_type -ksp_gmres_modifiedgramschmidt -ksp_gmres_restart -ksp_rtol -ksp_atol -ksp_max_it'
+      petsc_options_value = 'full selfp fgmres 1 100 1e-5 1e-10 100'
     []
     [u]
       vars = 'disp_x disp_y disp_z'
-      petsc_options_iname = '-ksp_type -ksp_rtol -pc_type -pc_gamg_type -pc_gamg_aggressive_coarsening -mg_levels_ksp_type -mg_levels_pc_type -mg_levels_ksp_max_it'
-      petsc_options_value = 'fgmres 1e-4 gamg agg 0 chebyshev jacobi 3'
+      petsc_options_iname = '-ksp_type -ksp_rtol -ksp_atol -ksp_max_it -pc_type -pc_hypre_type -pc_hypre_boomeramg_tol -pc_hypre_boomeramg_max_iter -pc_hypre_boomeramg_interp_type -pc_hypre_boomeramg_agg_nl -pc_hypre_boomeramg_strong_threshold'
+      petsc_options_value = 'fgmres 1e-2 1e-11 300 hypre boomeramg 0 1 ext+i 1 0.7'
     []
     [hvar]
       vars = 'hvar'
-      petsc_options_iname = '-ksp_type -pc_type'
-      petsc_options_value = 'gmres jacobi'
+      petsc_options_iname = '-ksp_type -ksp_rtol -ksp_atol -ksp_max_it -pc_type'
+      petsc_options_value = 'gmres 1e-6 1e-12 30 jacobi'
     []
   []
 []

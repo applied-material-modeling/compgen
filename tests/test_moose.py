@@ -73,6 +73,32 @@ def test_failed_load_skipped_when_partial_allowed(fail_second_load):
     assert [r["index"] for r in out] == [0, 2]
 
 
+def test_load_cases_runs_only_the_listed_loads(fail_second_load):
+    """load_cases runs just those loads, and the results keep their original index."""
+    mesh, settings, calls = fail_second_load
+    settings["moose"]["allow_partial_loads"] = True
+    out = moose.execute_moose_simulations(
+        "3d/plastic", mesh, {}, settings=settings, load_cases=[5]
+    )
+    assert len(calls) == 1
+    assert [r["index"] for r in out] == [5]
+    _, physics = moose.get_physics("3d/plastic")
+    sub = physics["substitution_dictionary"]
+    assert out[0]["loads"] == {k: v[5] for k, v in sub.items()}
+    assert f"theta={sub['theta'][5]}" in calls[0]
+
+
+@pytest.mark.parametrize("load_cases", [[], [-1], [42], [0, 0]])
+def test_load_cases_rejects_bad_indices(fail_second_load, load_cases):
+    """Empty, out-of-range or repeated load_cases are an error, not a silent no-op."""
+    mesh, settings, calls = fail_second_load
+    with pytest.raises(ValueError, match="load_cases"):
+        moose.execute_moose_simulations(
+            "3d/plastic", mesh, {}, settings=settings, load_cases=load_cases
+        )
+    assert not calls
+
+
 # ---------------------------------------------------------------------------------------------
 # cpu/gpu mode
 # ---------------------------------------------------------------------------------------------
