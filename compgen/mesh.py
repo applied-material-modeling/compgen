@@ -852,6 +852,24 @@ def write_mesh_3d(img, fname, lx=1.0, ly=1.0, lz=1.0):
         exo.put_element_conn(2, np.array(mat_b))
 
 
+def nearest_elements(mesh_coords, mesh_conn, L, N):
+    """Find the mesh element with the closest centroid to each grid cell center.
+
+    Args:
+        mesh_coords (array): ``(n_nodes, dim)`` coordinates of the mesh nodes.
+        mesh_conn (array): Connectivity of the mesh elements.
+        L (float): Side length of the square/cubic domain.
+        N (int): Grid cells per side.
+
+    Returns:
+        array: Element index of each cell, in C order of the (N,) * dim grid.
+    """
+    dim = mesh_coords.shape[1]
+    centers = (np.indices((N,) * dim).reshape(dim, -1).T + 0.5) * (L / N)
+    tree = sp.cKDTree(mesh_coords[mesh_conn].mean(axis=1))
+    return tree.query(centers, k=1)[1]
+
+
 def project_element_field_to_grid(mesh_coords, mesh_conn, element_field, L, N):
     """Project an element field from an unstructured mesh onto a structured grid.
 
@@ -869,18 +887,7 @@ def project_element_field_to_grid(mesh_coords, mesh_conn, element_field, L, N):
     data = element_field["data"]
     dim = mesh_coords.shape[1]
 
-    # Grid centroids, in C order of the (N,) * dim grid
-    centers = (np.indices((N,) * dim).reshape(dim, -1).T + 0.5) * (L / N)
-
-    # Cell centroids
-    elem_centroids = np.zeros((mesh_conn.shape[0], dim))
-    for iel, conn in enumerate(mesh_conn):
-        points = mesh_coords[conn]
-        elem_centroids[iel, :] = np.mean(points, axis=0)
-
-    tree = sp.cKDTree(elem_centroids)
-    # Find the closest element for each grid point
-    _, closest_elems = tree.query(centers, k=1)
+    closest_elems = nearest_elements(mesh_coords, mesh_conn, L, N)
 
     return {
         "type": tensor_type,
