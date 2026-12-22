@@ -49,6 +49,21 @@ def select_time_indices(times: np.ndarray, panel_count: int = PANEL_COUNT) -> np
     return np.asarray(selected, dtype=int)
 
 
+def estimate_time_steps(times: np.ndarray, indices: np.ndarray) -> np.ndarray:
+    """Estimate the timestep represented by each selected frame."""
+    if len(times) < 2:
+        raise ValueError("Need at least two available times to estimate dt")
+    estimates = np.empty(len(indices), dtype=float)
+    for position, index in enumerate(indices):
+        if index == 0:
+            raise ValueError("The first available timestep is not supported")
+        if index == len(times) - 1:
+            estimates[position] = times[index] - times[index - 1]
+        else:
+            estimates[position] = 0.5 * (times[index + 1] - times[index - 1])
+    return estimates
+
+
 def load_damage_grid(
     path: Path, panel_count: int = PANEL_COUNT
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -96,6 +111,7 @@ def plot_damage_grid(
     with h5py.File(h5_path, mode="r") as h5:
         times = np.asarray(h5["time"][:], dtype=float)
     selected_times = times[indices]
+    selected_time_steps = estimate_time_steps(times, indices)
 
     figure, axes = plt.subplots(
         3,
@@ -139,7 +155,10 @@ def plot_damage_grid(
             )
         )
         axis.set_aspect("equal")
-        axis.set_title(f"t = {selected_times[panel]:.6g}\n(index {indices[panel]})")
+        axis.set_title(
+            f"t = {selected_times[panel]:.6g}\n"
+            f"dt = {selected_time_steps[panel]:.3e} (index {indices[panel]})"
+        )
         axis.set_xlim(coords[:, 0].min(), coords[:, 0].max())
         axis.set_ylim(coords[:, 1].min(), coords[:, 1].max())
 
@@ -185,6 +204,10 @@ def plot_damage_grid(
     print(f"Output: {output_path}")
     print("Selected indices: " + ", ".join(map(str, indices)))
     print("Selected times: " + ", ".join(f"{time:.9g}" for time in selected_times))
+    print(
+        "Estimated dt: "
+        + ", ".join(f"{time_step:.9g}" for time_step in selected_time_steps)
+    )
 
 
 def main() -> None:
